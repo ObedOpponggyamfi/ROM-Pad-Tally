@@ -37,6 +37,7 @@ main{padding-block:22px 80px}
 <header><div class="in"><div class="top"><div style="margin-right:auto"><h1 id="title">ROM pad dashboard</h1><p id="sub"></p></div><div class="who"><span id="who"></span><select id="as" aria-label="Viewing as" hidden></select><button data-acct="1" id="acct" hidden>Account</button></div><div class="num" id="total"></div></div><nav id="nav" aria-label="Pages"></nav></div></header>
 <main>
 <p id="note" class="mute" role="status" style="margin-bottom:14px"></p>
+<div id="testBar" class="row" hidden style="margin:-4px 0 20px"><button class="main" id="tClerk">Open the clerk’s screen</button><button id="tClear">Start the test again</button></div>
 <section id="gate" hidden style="max-width:520px"><h2>Haulage from Abore and Esaase, live</h2><p style="margin:12px 0 20px">Sign in with the user name your app admin gave you.</p><button class="main" data-acct="1" id="gBtn">Sign in</button></section>
 
 <style>
@@ -90,7 +91,7 @@ dialog{border:0;border-radius:14px;padding:22px;width:min(480px,calc(100vw - 24p
 {
 const $=i=>document.getElementById(i),NM=window.NAMES,LS=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){}};
 const COL={Rabotec:'var(--c1)',BLOJ:'var(--c2)',AKL:'var(--c3)'},ROLES={asanko:['Asanko management',''],geology:['Asanko geology',''],'supervisor-Rabotec':['Rabotec supervisor','Rabotec'],'supervisor-BLOJ':['BLOJ supervisor','BLOJ'],'supervisor-AKL':['AKL supervisor','AKL'],admin:['App admin','']};
-let demo=!!NM&&!RP.connected(),as='asanko',page='live',conF='',tcon='',day='',today=ymd(Date.now()),A=null,B=null,stopA=null,stopB=null,link='wait',R=null,rq=0,tt=0;
+let demo=!!NM&&!RP.connected()&&!RP.test,as='asanko',page='live',conF='',tcon='',day='',today=ymd(Date.now()),A=null,B=null,stopA=null,stopB=null,link='wait',R=null,rq=0,tt=0;
 const DDAY='2026-12-21',D0=+new Date(2026,11,21),DM={fixes:{Rabotec:[],BLOJ:[],AKL:[]},signs:{Rabotec:{},BLOJ:{},AKL:{}}},t0=Date.now();
 const now=()=>demo?D0+750*6e4+(Date.now()-t0):Date.now();
 const role=()=>demo?as.split('-')[0]:RP.me()?.role||'',mine=()=>demo?ROLES[as][1]:RP.con(),sup=c=>role()==='supervisor'&&mine()===c;
@@ -113,10 +114,10 @@ function draw(){
   if(!PAGES().some(p=>p[0]===page))page='live';
   $('nav').innerHTML=off?'':PAGES().map(([k,l])=>`<button data-p="${k}"${k===page?' aria-current="page"':''}>${l}</button>`).join('');
   for(const p of['live','sheets','reports','setup'])$(p).hidden=off||p!==page;
-  $('as').hidden=!demo;$('acct').hidden=demo||off;$('who').textContent=demo?'Viewing as':off?'':RP.me().name+', '+(RP.me().con?RP.me().con+' supervisor':{admin:'app admin',asanko:'Asanko management',geology:'Asanko geology',clerk:'tally clerk'}[role()]);
+  $('as').hidden=!demo&&!RP.test;$('testBar').hidden=!RP.test;$('acct').hidden=demo||off||RP.test;$('who').textContent=demo||RP.test?'Viewing as':off?'':RP.me().name+', '+(RP.me().con?RP.me().con+' supervisor':{admin:'app admin',asanko:'Asanko management',geology:'Asanko geology',clerk:'tally clerk'}[role()]);
   $('total').textContent='';$('sub').textContent='';
   if(off){$('note').textContent='';return}
-  $('note').textContent=demo?'Example with real figures from the 15 to 21 December sheets. Nothing you change here is saved.':link==='late'?'Can’t reach the live entries right now. This may be out of date.':link==='wait'?'Connecting…':'';
+  $('note').textContent=RP.test?'Test version with made-up trips. Everything stays in this browser.':demo?'Example with real figures from the 15 to 21 December sheets. Nothing you change here is saved.':link==='late'?'Can’t reach the live entries right now. This may be out of date.':link==='wait'?'Connecting…':'';
   ({live:drawLive,sheets:drawSheets,reports:drawReports,setup:drawSetup})[page]()}
 function drawLive(){
   const K=crews(demo?exDay(750):A),N=now(),all=K.flatMap(k=>k.L.map(x=>({...x,con:k.con}))).sort((a,b)=>b.t-a.t);
@@ -189,7 +190,7 @@ $('rxls').onclick=()=>{if(!R?.rows.length)return;const D=d=>{const[y,m,k]=d.spli
   Android.file(`ROM pad trips ${R.a} to ${R.b}.xlsx`,'',RP.b64(RP.xlsx([{name:'Daily totals',w:[12,13,10,12,10,12],rows:[['Date','Contractor','Site','Material','Trips','Signed off'],...f,['Total','','','',{f:`SUM(E2:E${f.length+1})`,v:f.reduce((a,x)=>a+x[4],0)}]]},{name:'Trips',w:[12,13,12,14,24,12,18],rows:[['Date','Contractor','Material','Truck','Driver','Departed','Clerk'],...L]}])))};
 // ---- setup
 function drawSetup(){
-  const M=SETS().materials||{},canM=['admin','geology'].includes(role()),canT=['admin','supervisor'].includes(role());$('matBox').hidden=!canM;$('trBox').hidden=!canT;$('peBox').hidden=role()!=='admin';
+  const M=SETS().materials||{},canM=['admin','geology'].includes(role()),canT=['admin','supervisor'].includes(role());$('matBox').hidden=!canM;$('trBox').hidden=!canT;$('peBox').hidden=role()!=='admin'||RP.test;
   $('matT').innerHTML=`<thead><tr><th>Material</th><th>Site</th>${CONS.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${Object.entries(M).sort((a,b)=>(a[1].site||'').localeCompare(b[1].site||'')||a[0].localeCompare(b[0],'en',{numeric:true})).map(([m,v])=>`<tr><td><b>${esc(m)}</b></td><td>${esc(v.site)}</td>${CONS.map(c=>`<td><input type="checkbox" data-m="${esc(m)}" data-k="${c}" ${v.open?.[c]?'checked':''} aria-label="${esc(m)} open to ${c}" style="width:24px;height:24px;min-height:0;accent-color:var(--pen)"></td>`).join('')}</tr>`).join('')}</tbody>`;
   const c=mine()||tcon||'Rabotec',T=SETS().trucks?.[c]||{};$('tcons').innerHTML=mine()?'':CONS.map(k=>`<button class="chip" data-tc="${k}" aria-pressed="${k===c}">${k}</button>`).join('');
   if(document.activeElement?.dataset?.drv)return;
@@ -210,15 +211,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   else if(d.span){const e=demo?DDAY:today;$('to').value=e;$('from').value=d.span==='m'?e.slice(0,8)+'01':plus(e,-6);loadReports()}});
 document.addEventListener('change',e=>{const d=e.target.dataset;if(d.m){const v=SETS().materials[d.m];putMat(d.m,{...v,open:{...v.open,[d.k]:e.target.checked}})}else if(d.drv)putTruck(d.drv,{driver:e.target.value.trim()})});
 $('day').onchange=()=>{if($('day').value)setDay($('day').value)};$('from').onchange=$('to').onchange=loadReports;
-$('as').innerHTML=Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');$('as').onchange=()=>{as=$('as').value;R=null;if(page==='reports')loadReports();draw()};
+$('as').innerHTML=Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');$('as').onchange=()=>{as=$('as').value;if(RP.test)return RP.testAs(...as.split('-'));R=null;if(page==='reports')loadReports();draw()};
 function setDay(d){day=d;stopB?.();stopB=null;B=null;if(!demo&&RP.me()&&d!==today)stopB=RP.watchDay(d,x=>{B=x;fresh()});draw()}
 // other people's entries redraw the page, but not under a press or an open field
 let held=false,late=false;const fresh=()=>{const f=document.activeElement;if(held||f?.dataset?.drv)late=true;else draw()};
 addEventListener('pointerdown',()=>held=true,true);addEventListener('pointerup',()=>{held=false;if(late){late=false;setTimeout(draw,80)}},true);
 window.RPUI={open,close,say,links,setup(){if(page==='setup')fresh()},late(){link='late';fresh()},back(){},
-  attach(x){demo=!!NM&&!RP.connected();stopA?.();stopB?.();stopA=stopB=null;A=B=R=null;link='wait';if(x){today=ymd(Date.now());stopA=RP.watchDay(today,v=>{link='ok';A=v;fresh()});setDay(day&&day!==DDAY?day:today)}else draw()}};
+  attach(x){demo=!!NM&&!RP.connected()&&!RP.test;stopA?.();stopB?.();stopA=stopB=null;A=B=R=null;link='wait';if(x){today=ymd(Date.now());stopA=RP.watchDay(today,v=>{link='ok';A=v;fresh()});setDay(day&&day!==DDAY?day:today)}else draw();if(page==='reports'&&x)loadReports()}};
 const c=location.hash.match(/^#c=([\w+/=]+)$/);if(c){if(RP.useCode(c[1]))demo=false;history.replaceState(null,'',location.pathname+location.search)}
-day=demo?DDAY:today;draw();RP.begin();
+day=demo?DDAY:today;$('tClerk').onclick=()=>window.open('clerk.html','_blank');$('tClear').onclick=()=>{open(`<h2>Start the test again?</h2><p style="margin-top:8px">This clears the trips, corrections and sign-offs you made, and brings back the sample.</p><button class="main" id="ok" style="margin-top:18px;width:100%">Clear and start again</button>`);$('ok').onclick=RP.testClear};if(RP.test)setInterval(RP.sampleDays,20000);draw();RP.begin();
 setInterval(()=>{if(!demo&&ymd(Date.now())!==today)RPUI.attach(RP.link());else if(page==='live'&&!held&&!$('dlg').open)draw()},30000);
 }
 </script>

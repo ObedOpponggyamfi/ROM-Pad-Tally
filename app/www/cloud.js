@@ -4,7 +4,7 @@ const $=i=>document.getElementById(i),A=window.Android,UI=()=>window.RPUI;
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 const ROLE={admin:'App admin',asanko:'Asanko management',geology:'Asanko geology',supervisor:'supervisor',clerk:'tally clerk',off:'Access removed'};
 const ID='https://identitytoolkit.googleapis.com/v1/accounts:',TK='https://securetoken.googleapis.com/v1/token?key=';
-let cfg=get('rp-cfg',null),me=get('rp-me',null),tok='',exp=0,skew=0;
+const TEST=!!window.RP_TEST;let cfg=get('rp-cfg',null),me=get('rp-me',null),tok='',exp=0,skew=0;
 const all=()=>!!me&&['admin','asanko','geology'].includes(me.role),con=()=>me&&!all()?me.con||'':'',canTally=()=>!me||['admin','supervisor','clerk'].includes(me.role);
 const fail=(code,m)=>Object.assign(new Error(m||code),{code});
 // ---------- logins
@@ -19,7 +19,26 @@ async function token(force){
   let r,j;try{r=await fetch(TK+encodeURIComponent(cfg.key),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(me.refresh)});j=await r.json()}catch(e){throw fail('unavailable')}
   if(!r.ok){if(r.status>=500)throw fail('unavailable');out('Your sign-in has ended. Sign in again.');throw fail('revoked')}
   tok=j.id_token;exp=Date.now()+(+j.expires_in-120)*1000;me.refresh=j.refresh_token;put('rp-me',me);return tok}
+// ---------- test mode: the same database calls, kept in this browser so two tabs can work together
+const TDB='rp-test-db',ears=new Set(),tat=(o,p)=>p.split('/').filter(Boolean).reduce((a,k)=>a?.[k],o)??null,stamp=v=>v&&typeof v==='object'?v['.sv']?Date.now():Array.isArray(v)?v.map(stamp):Object.fromEntries(Object.entries(v).filter(x=>x[1]!=null).map(([k,x])=>[k,stamp(x)])):v;
+async function tapi(method,path,body){
+  let o=get(TDB,{});if(method==='GET')return tat(o,path);
+  const m=path.match(/^days\/(\w+)\/([\d-]+)\/(sheets|fixes)/);if(m&&tat(o,`days/${m[1]}/${m[2]}/sign/now`)?.on)throw fail('invalid_argument');
+  if(method==='PUT')o=setAt(o,path,body===null?null:stamp(body));else for(const k in body)o=setAt(o,path+'/'+k,body[k]===null?null:stamp(body[k]));
+  if(!put(TDB,o))throw fail('quota_exceeded','This browser has no space left for test data.');setTimeout(()=>ears.forEach(f=>f()),0);return tat(o,path)}
+function tstream(path,on){let was;const f=()=>{const v=tat(get(TDB,{}),path)||{},j=JSON.stringify(v);if(j!==was){was=j;on(v)}},s={stop(){ears.delete(f);streams.delete(s)},kick:f};ears.add(f);streams.add(s);setTimeout(()=>ears.has(f)&&f(),0);return s}
+if(TEST)addEventListener('storage',e=>{if(e.key!==TDB)return;if(e.newValue===null)location.reload();else ears.forEach(f=>f())});
+function sampleDays(){ // past week once, today up to the present minute
+  const now=Date.now();let o=get(TDB,null)||{};const before=JSON.stringify(o);
+  if(!o.setup){const M={};Object.entries(MATS).forEach(([site,a])=>a.forEach(m=>M[m]={site,open:Object.fromEntries(Object.entries({Rabotec:['AB6','AB7'],BLOJ:['AB6','AB7'],AKL:['ES8A','EMLG10A']}).filter(x=>x[1].includes(m)).map(x=>[x[0],true]))}));o.setup={materials:M,trucks:Object.fromEntries(CONS.map(c=>[c,Object.fromEntries(roster(c).map(t=>['n'+t.no,{driver:t.driver,at:1}]))]))}}
+  for(let i=0;i<7;i++){const d=ymd(now-i*864e5);CONS.forEach(c=>{const p=`days/${c}/${d}`,key=d+'_'+c+'_sample';if(i&&tat(o,p+'/sheets/'+key)||tat(o,p+'/sign/now')?.on)return;
+    const x=SAMPLE(c,d,now);if(!x.trips.length)return;const{trips,...m}=x;o=setAt(o,p+'/sheets/'+key,{...m,at:now,trips:Object.fromEntries(trips.map(t=>['t'+t.id,t]))});
+    if(i>1)o=setAt(o,p+'/sign/now',{on:true,uid:'sample',name:'Sample supervisor',at:+new Date(d+'T17:45'),total:trips.length})})}
+  if(JSON.stringify(o)!==before){put(TDB,o);ears.forEach(f=>f())}}
+function testAs(role,c){me={uid:'test-'+role+(c||''),name:role==='clerk'?'':'Test '+(c?c+' ':'')+ROLE[role],role,con:c||''};UI().attach(link());setup0()}
+function testClear(){Object.keys(localStorage).filter(k=>k===TDB||/^rp-(set|roster-(Rabotec|BLOJ|AKL)|doc-\d{4}-\d\d-\d\d_(Rabotec|BLOJ|AKL)_\w+)$/.test(k)||/^rompad-tally-1(-out|-me)?$/.test(k)).forEach(k=>localStorage.removeItem(k));location.reload()}
 async function api(method,path,body,again){
+  if(TEST)return tapi(method,path,body);
   const t=await token(again);let r;try{r=await fetch(`${cfg.url}/${path}.json?auth=${t}`,{method,body:body===undefined?undefined:JSON.stringify(body)})}catch(e){throw fail('unavailable')}
   if(r.status===401||r.status===403){if(!again)return api(method,path,body,true);throw fail('invalid_argument','You do not have access to that.')}
   if(!r.ok)throw fail('unavailable');return r.json()}
@@ -48,6 +67,7 @@ async function send(key,d){
   sent[key]=n}
 function setAt(root,path,v){const s=path.split('/').filter(Boolean);if(!s.length)return v||{};let o=root;s.slice(0,-1).forEach(k=>o=(o[k]??={}));if(v===null)delete o[s.at(-1)];else o[s.at(-1)]=v;return root}
 function stream(path,on){
+  if(TEST)return tstream(path,on);
   let es=null,dead=false,tree={},tries=0,timer=0,beat=0;
   const s={stop(){dead=true;es?.close();clearTimeout(timer);clearInterval(beat);streams.delete(s)}};streams.add(s);let heard=Date.now();
   const again=()=>{es?.close();es=null;if(dead)return;clearTimeout(timer);const d=[1,3,6,10][Math.min(tries++,3)]*1000;if(tries>1)UI().late();
@@ -61,23 +81,23 @@ function stream(path,on){
     es.addEventListener('cancel',again);es.addEventListener('auth_revoked',()=>{exp=0;again()});es.onerror=again};
   beat=setInterval(()=>{if(es&&Date.now()-heard>80000)again()},10000);
   s.kick=()=>{if(!es){tries=0;clearTimeout(timer);open()}};open();return s}
-addEventListener('online',()=>{streams.forEach(s=>s.kick());if(me)profile().catch(()=>{})});
+addEventListener('online',()=>{streams.forEach(s=>s.kick());if(me&&!TEST)profile().catch(()=>{})});
 // Everything about one day that this person may see: sheets, supervisor corrections and sign-offs.
 // Today is a live feed per contractor (browsers allow few open feeds); other days are read again every 20 seconds.
 function poll(path,on){let dead=false,timer=0;const s={stop(){dead=true;clearTimeout(timer);streams.delete(s)},kick(){clearTimeout(timer);go()}};streams.add(s);
   const go=async()=>{if(dead)return;try{const t=await api('GET',path)||{};if(!dead)on(t)}catch(e){if(e.code==='revoked')return s.stop()}timer=setTimeout(go,20000)};go();return s}
 function watchDay(date,next){
-  const cs=con()?[con()]:CONS,G={},live=date===ymd(Date.now());
+  const cs=con()?[con()]:CONS,G={},live=TEST||date===ymd(Date.now());
   const ss=cs.map(c=>(live?stream:poll)(`days/${c}/${date}`,t=>{G[c]=t;signed[c+date]=t.sign?.now?.on===true;
     for(const i in t.sheets)if(sentAt[i]&&t.sheets[i].at){skew=sentAt[i]-t.sheets[i].at;delete sentAt[i]}
     if(Object.keys(G).length<cs.length)return;next(unpack(G))}));
   const stop=()=>ss.forEach(s=>s.stop());stop.again=()=>ss.forEach(s=>s.kick());return stop}
 function unpack(G){const x={shifts:{},fixes:{},signs:{}};for(const c in G){for(const id in G[c].sheets)x.shifts[id]={...G[c].sheets[id],trips:Object.values(G[c].sheets[id].trips||{})};x.fixes[c]=Object.entries(G[c].fixes||{}).map(([id,f])=>({...f,id}));x.signs[c]=G[c].sign||{}}return x}
-const link=()=>!me||!cfg?null:{doc:p=>({set:d=>send(p.split('/')[1],d)}),watchDay};
+const link=()=>!me||!cfg&&!TEST?null:{doc:p=>({set:d=>send(p.split('/')[1],d)}),watchDay};
 const uid4=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const fix=(c,date,f)=>api('PUT',`days/${c}/${date}/fixes/${uid4()}`,{...f,uid:me.uid,name:me.name,at:{'.sv':'timestamp'}});
 const sign=(c,date,on,x)=>{const v={on,uid:me.uid,name:me.name,at:{'.sv':'timestamp'},...x};return api('PATCH',`days/${c}/${date}/sign`,{now:v,['log/'+uid4()]:v})};
-const range=async(c,a,b)=>{const t=await token();let r;try{r=await fetch(`${cfg.url}/days/${c}.json?orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent('"'+a+'"')}&endAt=${encodeURIComponent('"'+b+'"')}&auth=${t}`)}catch(e){throw fail('unavailable')}if(!r.ok)throw fail('unavailable');const o=await r.json()||{};return Object.fromEntries(Object.entries(o).map(([d,v])=>[d,unpack({[c]:v})]))};
+const range=async(c,a,b)=>{if(TEST)return Object.fromEntries(Object.entries(tat(get(TDB,{}),'days/'+c)||{}).filter(([d])=>d>=a&&d<=b).map(([d,v])=>[d,unpack({[c]:v})]));const t=await token();let r;try{r=await fetch(`${cfg.url}/days/${c}.json?orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent('"'+a+'"')}&endAt=${encodeURIComponent('"'+b+'"')}&auth=${t}`)}catch(e){throw fail('unavailable')}if(!r.ok)throw fail('unavailable');const o=await r.json()||{};return Object.fromEntries(Object.entries(o).map(([d,v])=>[d,unpack({[c]:v})]))};
 // ---------- setup the dashboard manages: materials open to each contractor, trucks and drivers
 let SET=get('rp-set',{materials:{},trucks:{}});
 let mats0=null;
@@ -93,7 +113,7 @@ function matsFor(c){const E=Object.entries(SET.materials);if(!E.length)return MA
 const DOC='rp-doc-';
 function keep(key,d){put(DOC+key,d)}
 function local(day){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(DOC+day))o[k.slice(DOC.length)]=get(k,{})}return o}
-function prune(){const old=new Date(Date.now()-45*864e5),d=old.getFullYear()+'-'+String(old.getMonth()+1).padStart(2,'0')+'-'+String(old.getDate()).padStart(2,'0');Object.keys(localStorage).filter(k=>k.startsWith(DOC)&&k.slice(DOC.length,DOC.length+10)<d).forEach(k=>localStorage.removeItem(k))}
+function prune(){const old=new Date(Date.now()-45*864e5),d=old.getFullYear()+'-'+String(old.getMonth()+1).padStart(2,'0')+'-'+String(old.getDate()).padStart(2,'0');Object.keys(localStorage).filter(k=>/^\d{4}-\d\d-\d\d_(Rabotec|BLOJ|AKL)_/.test(k.slice(DOC.length))&&k.startsWith(DOC)&&k.slice(DOC.length,DOC.length+10)<d).forEach(k=>localStorage.removeItem(k))}
 const EXTRA={Rabotec:['80','101','108','124'],BLOJ:['1012','1083','1107','6075','6090'],AKL:['2061','2110']};
 function remember(c,T){const was=get('rp-roster-'+c,[]);put('rp-roster-'+c,T.map(({no,driver,gone})=>({no,driver,gone:!!gone,at:was.find(x=>x.no===no)?.at||0})))}
 function start(c,R){const K=get('rp-roster-'+c,null)||[...R,...EXTRA[c].map(no=>({no,driver:''}))],t=new Date().setHours(0,0,0,0);
@@ -161,11 +181,12 @@ function book(k,day,h){
   {name:'Corrections',w:[110],rows:[['Correction'],...k.log.map(x=>[x])]}])}
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
 function exp_(kind,k,day,h){const name=`${k.con} tally ${day}`;if(kind==='pdf'){const x=pdfHtml(k,day,h);A?A.print(name,x):(window.__pdf=x)}else{const u=book(k,day,h);A?A.file(name+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',b64(u)):(window.__xlsx=b64(u))}}
-function strip(){const e=$('acct');if(!e)return;e.innerHTML=me?`<span>${esc(me.name)}, ${esc((me.con?me.con+' ':'')+ROLE[me.role])}</span><button data-acct="1">Account</button>`:`<span>${cfg?'Not signed in. This phone keeps its own record.':'Not connected. This phone keeps its own record.'}</span><button data-acct="1">${cfg?'Sign in':'Connect'}</button>`;
+function strip(){const e=$('acct');if(!e)return;if(TEST){e.innerHTML='<span>Test version. Trips stay in this browser.</span><a href="index.html#live" target="_blank">Open the dashboard</a>';document.body.dataset.role='own';return}e.innerHTML=me?`<span>${esc(me.name)}, ${esc((me.con?me.con+' ':'')+ROLE[me.role])}</span><button data-acct="1">Account</button>`:`<span>${cfg?'Not signed in. This phone keeps its own record.':'Not connected. This phone keeps its own record.'}</span><button data-acct="1">${cfg?'Sign in':'Connect'}</button>`;
   document.body.dataset.role=me?(all()?(canTally()?'admin':'viewer'):'own'):'none'}
 document.addEventListener('click',e=>{if(e.target.closest('[data-acct]'))account()});
 prune();
 return{con,all,canTally,watchDay,fix,sign,range,matsFor,set:()=>SET,saveMat,saveTruck,people,xlsx,b64,pdfHtml,book,code:()=>cfg&&code(),connected:()=>!!cfg,useCode(v){try{const p=atob(v).split('|');cfg=clean(...p);put('rp-cfg',cfg);return true}catch(e){return false}},signOut:()=>out(),me:()=>me,link,keep,local,remember,start,share,strip,account,export:exp_,native:!!A,buzz:()=>A?.buzz(),
   clock:()=>Math.abs(skew)>120000?`This phone’s clock is ${Math.round(Math.abs(skew)/6e4)} min ${skew>0?'fast':'slow'}. Set it to automatic. `:'',
-  begin(){if(me){UI().attach(link());profile().catch(()=>{})}},_t:{mail,setAt}}
+  test:TEST,testAs,testClear,sampleDays,
+  begin(){if(TEST){sampleDays();return testAs(...(window.RP_TESTAS||['asanko']))}if(me){UI().attach(link());profile().catch(()=>{})}},_t:{mail,setAt}}
 })();

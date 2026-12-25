@@ -348,7 +348,7 @@ async function push(){
   busy=false;status();if(again)setTimeout(push,6000);
 }
 function status(){
-  const lk=lock();$('exText').textContent=RP.clock()+(lk?`Signed off by ${lk.name} at ${tm(lk.at)}. Ask your supervisor to reopen the day to add trips.`:S.demo?'Example from Rabotec’s 21 Dec sheet.':link==='none'?'Saved on this phone only.':link==='read'?'Your access is view-only, so entries stay on this phone.':link==='full'?'Live storage is full. Entries stay on this phone.':Object.keys(OUT).length?'Saved on this phone. Waiting to send.':'Live: your supervisor and Asanko can see each entry.');RP.strip();
+  const lk=lock();$('exText').textContent=RP.clock()+(lk?`Signed off by ${lk.name} at ${tm(lk.at)}. Ask your supervisor to reopen the day to add trips.`:S.demo?'Example from Rabotec’s 21 Dec sheet.':link==='none'?'Saved on this phone only.':link==='read'?'Your access is view-only, so entries stay on this phone.':link==='full'?'Live storage is full. Entries stay on this phone.':Object.keys(OUT).length?'Saved on this phone. Waiting to send.':RP.test?'Test version: open the dashboard in another tab to see each trip arrive.':'Live: your supervisor and Asanko can see each entry.');RP.strip();
 }
 // Redraw for other phones' entries, but never under a finger
 let held=false,wait=false;const fresh=()=>{if(held)wait=true;else draw()};
@@ -364,7 +364,7 @@ function board(){
   else{const m={...RP.local(day),...(day===today0?TODAY:MAP)};if(!S.demo&&S.date===day)m[S.key]=docOf();a=Object.entries(m).map(([key,x])=>({...x,key})).filter(x=>PRE[x.con])}
   return[...new Set(a.map(x=>x.con))].map(c=>crew(c,a.filter(x=>x.con===c),mode==='ex'?[]:(day===today0?FIXES:DF)[c]||[])).sort((p,q)=>q.L.length-p.L.length);
 }
-let as=null;const seer=()=>RP.con()||as||'';
+let as=null;const seer=()=>RP.con()||as||(RP.test&&!gate&&!S.demo?S.con:'');
 $('as').onchange=()=>{as=$('as').value;draw()};
 function drawLive(){
   const who=seer(),B=board().filter(x=>!who||x.con===who),N=mnow(),today=mode==='ex'||day===ymd(Date.now()),all=B.flatMap(x=>x.L.map(t=>({...t,con:x.con}))).sort((a,b)=>b.t-a.t),mins=t=>Math.max(0,Math.floor((N-t)/6e4));
@@ -404,7 +404,7 @@ function boot(d){let s=d?.S;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}ca
   window.RPUI={open,close,setup(){if(gate&&!$('gm').value)openGate();fresh()},say:t=>say(t),late(){if(link!=='none')link='late';fresh()},
     attach(x){db=x;subT?.();subT=null;unsub?.();unsub=null;TODAY={};MAP={};link=x?'wait':'none';if(!RP.canTally())view='live';if(x){subToday();if(day!==today0)sub(day);if(!S.demo&&S.date===today0)queue();push()}if(gate)openGate();draw()},
     back(){if($('dlg').open){close();return 1}if(view!=='tally'&&RP.canTally()){show('tally');return 1}return 0}};
-  status();RP.begin()}
+  if(RP.test)$('gEx').hidden=true;status();RP.begin()}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
 }
 </script>

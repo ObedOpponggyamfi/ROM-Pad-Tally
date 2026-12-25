@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>ROM Pad Tally</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;600;700&family=Sofia+Sans+Condensed:wght@800&display=swap">
+<style>
+
+#acct{display:none;background:var(--soft);padding:8px 16px;font-size:15px;justify-content:center;align-items:center;gap:12px}body[data-g="1"] #acct,body[data-v=live] #acct{display:flex}
+#mLive,#mEx,#asNote{display:none}body:not([data-role=admin]):not([data-role=viewer]) #asBox{display:none}
+body[data-role=viewer] nav{display:none}body{-webkit-user-select:none;user-select:none}input,textarea,.msg{-webkit-user-select:text;user-select:text}
+:root{color-scheme:light;--bg:#fff;--ink:#1b1410;--soft:#f3efec;--line:#d9d0ca;--mute:#65574e;--earth:#c4481c;--pen:#1d3fb8;--stop:#a3122a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Sofia Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0}
+h2{font-size:28px}
+p{margin:0}.mute{color:var(--mute)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:1.5px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;touch-action:manipulation}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input,select,textarea{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;font-size:16px}
+label{display:block;font-weight:600;margin-top:12px}
+:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>.grow{flex:1}
+.chip[aria-pressed=true],.chip[aria-checked=true]{background:var(--pen);border-color:var(--pen);color:var(--bg)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{min-height:100%;display:flex;flex-direction:column}
+header{background:var(--earth);color:#fff;padding:12px 16px 14px}
+header .in{max-width:1180px;margin:auto;display:grid;grid-template-columns:1fr auto;gap:2px 16px;align-items:end}
+header h1{font-size:24px}
+#total{font-size:64px;line-height:.85;text-align:right}
+#hsub{font-size:15px}
+header button{background:#fff;color:#1b1410;border-color:#fff}
+#example{font-size:14px;background:var(--soft);padding:8px 16px;text-align:center}
+#example button{min-height:36px;border:0;background:none;text-decoration:underline;padding:4px 6px;color:var(--pen)}
+#halt{background:var(--stop);color:var(--bg);padding:10px 16px;font-weight:700}
+#halt .row{max-width:1180px;margin:auto}
+#halt button{border-color:var(--bg);background:var(--bg);color:var(--ink)}
+main{flex:1;width:100%;max-width:1212px;margin:auto;padding:14px 16px 150px}
+main>section{display:none}
+body[data-v=tally] #tally,body[data-v=live] #live,body[data-v=stops] #stops,body[data-v=report] #report{display:block}
+nav{position:fixed;inset:auto 0 0 0;background:var(--bg);border-top:1.5px solid var(--line);display:grid;grid-template-columns:repeat(4,auto);z-index:5}
+nav button{border:0;border-radius:0;min-height:58px;padding:4px 2px;font-weight:700;font-size:15px}
+nav button[aria-current=page]{box-shadow:inset 0 4px 0 var(--earth)}
+nav button:not([aria-current=page]){color:var(--mute)}
+@media(min-width:900px){main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px;align-items:start}#tally{display:block!important}body[data-v=tally] #stops{display:block}body[data-v=live] main{display:block}body[data-v=live] #tally{display:none!important}}
+body[data-v=live] :is(#halt,#example,#matBtn){display:none}
+#gate{max-width:560px;margin:auto}#gate select{min-height:56px;font-size:20px;font-weight:700}
+body[data-g="1"]:not([data-v=live]) main{display:block}body[data-g="1"]:not([data-v=live]) #gate{display:block}
+body[data-g="1"]:not([data-v=live]) :is(#tally,#stops,#report){display:none!important}body[data-g="1"] :is(#halt,#example,#matBtn){display:none}
+</style>
+<div id="app">
+<header><div class="in"><div><h1 id="who">Tally</h1><p id="hsub"></p></div><div class="num" id="total" aria-label="Trips so far">0</div>
+<div class="row"><button id="matBtn"></button></div><div class="num" id="clock" style="font-size:22px;text-align:right"></div></div></header>
+<div id="example"><span id="exText"></span> <button id="newShift">Start my own shift</button></div>
+<div id="acct"></div>
+<div id="halt" hidden><div class="row"><span class="grow" id="haltText"></span><button id="haltEnd">End stoppage</button></div></div>
+<main>
+<section id="gate" aria-label="Open a tally sheet">
+<h2><label for="gm" style="margin:0;font-weight:inherit">What material are you picking?</label></h2>
+<div style="margin-top:12px"><select id="gm"></select></div>
+<div id="gOther" hidden><label for="gn">Material ID</label><input id="gn"><label for="gs">Loading from</label><select id="gs"><option>Abore</option><option>Esaase</option></select></div>
+<div id="gMore" hidden><label id="gcl">Contractor</label><div class="row" id="gc" role="group" aria-labelledby="gcl"></div>
+<label for="gk">Tally clerk</label><input id="gk" autocomplete="name"><label for="gu">Excavators</label><input id="gu" placeholder="EX 34, EX 16">
+<p id="gWho" style="margin-top:14px"></p><p class="err" id="gErr" hidden></p>
+<button class="main" id="gGo" style="margin-top:14px;width:100%;min-height:56px;font-size:18px">Open tally sheet</button></div>
+<div class="row" style="margin-top:28px"><button id="gBack" hidden>Back to my sheet</button><button id="gEx">See the 21 December example</button></div>
+</section>
+
+<style>
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:12px}
+.t{position:relative;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
+.t .go{display:block;width:100%;min-height:112px;border:0;border-radius:0;background:none;text-align:left;padding:8px 9px}
+.t .go:active{background:var(--pen);color:var(--bg)}
+.t .num{font-size:34px;display:block}
+.t .d{display:block;font-size:13px;font-weight:400;line-height:1.15;height:30px;overflow:hidden;color:var(--mute)}
+.t .m{display:flex;justify-content:space-between;align-items:end;gap:4px;margin-top:6px;font-size:14px;color:var(--pen)}
+.t svg{height:20px;width:auto;stroke:var(--pen);fill:none;stroke-width:2;stroke-linecap:round;overflow:visible;flex:none}
+.t .more{position:absolute;top:0;right:0;width:44px;padding:0;border:0;background:none;color:var(--mute);font-size:22px;line-height:1}
+.t.just{border-color:var(--pen);box-shadow:0 0 0 2px var(--pen)}
+.t.shop{background:var(--soft)}.t.shop .num{color:var(--mute);text-decoration:line-through}.t.shop .m,.t.ore .m{color:var(--stop)}
+#toast{position:fixed;left:16px;right:16px;bottom:72px;max-width:560px;margin:auto;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;z-index:6}
+#toast span{flex:1;font-weight:600}#toast button{background:var(--bg);color:var(--ink);border:0}
+</style>
+<section id="tally" aria-label="Tally">
+<div class="row"><div class="grow"><input id="find" inputmode="numeric" placeholder="Find truck or driver" aria-label="Find truck or driver"></div><button class="chip" id="sort" aria-pressed="false">Due next</button></div>
+<div id="grid"></div>
+<div class="row" style="margin-top:12px"><button id="addTruck">Add a truck</button></div>
+</section>
+
+<style>
+.block{margin-top:26px}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft);border-radius:10px;padding:14px;margin:10px 0;font-size:15px}
+.bar{display:grid;grid-template-columns:84px 1fr 44px;gap:10px;align-items:center;padding:5px 0;font-size:15px}
+.bar i{display:block;height:24px;background:var(--earth);border-radius:3px;min-width:2px}
+.bar b{text-align:right;font-size:18px}
+</style>
+<style>
+#why{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+#why button{min-height:60px;text-align:left}
+.li{display:flex;gap:10px;align-items:center;border-top:1.5px solid var(--line);padding:10px 0}.li>div{flex:1}
+</style>
+<section id="stops" aria-label="Stoppages">
+<h2>What stopped haulage?</h2>
+<p class="mute" style="margin-top:6px">Tap when it starts. End it from the red bar at the top.</p>
+<div id="why"></div>
+<div id="stopList"></div>
+</section>
+
+<style>
+.sheet{overflow-x:auto;margin-top:10px}
+table{border-collapse:collapse;font-size:14px;width:100%}th,td{border:1px solid var(--line);padding:5px 7px;text-align:left;white-space:nowrap}
+td.p{color:var(--pen);font-weight:600}
+canvas{display:block;width:100%;height:110px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);touch-action:none}
+.sig{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+</style>
+<section id="live" aria-label="Live totals">
+<div id="asBox" style="max-width:420px;margin-bottom:14px"><label for="as" style="margin-top:0">Show</label><select id="as"><option value="">All contractors</option><option>Rabotec</option><option>BLOJ</option><option>AKL</option></select><p id="asNote">For the trial, choose here. In the final app, the login decides.</p></div>
+<div class="row"><button class="chip" id="mLive" aria-pressed="false">Live</button><button class="chip" id="mEx" aria-pressed="false">Example, 21 Dec</button><div id="dayBox"><input type="date" id="day" aria-label="Day"></div></div>
+<p class="mute" id="lNote" role="status" style="margin-top:10px"></p>
+<div id="lanes"></div><div class="axis" id="axis"></div>
+<div class="two"><div><h2>Latest departures</h2><div id="feed" style="margin-top:8px"></div></div>
+<div><h2>Trips by material</h2><div id="mats" style="margin-top:8px"></div><h2 class="block">Stoppages and breakdowns</h2><div id="lStops" style="margin-top:8px"></div><h2 class="block">Corrections</h2><div id="lLog" style="margin-top:8px"></div></div></div>
+</section>
+<style>
+.lane{padding:16px 0 12px;border-bottom:1.5px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:start}
+.lane .n{font-size:52px;line-height:.9;text-align:right}
+.lane svg{grid-column:1/-1;width:100%;height:44px;display:block;margin-top:8px;background:var(--soft);border-radius:4px}
+.lane .k{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px}
+.lane .k button{flex:none}
+.ph{grid-column:1/-1;display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:10px;font-size:15px;padding:7px 0;border-bottom:1px solid var(--line)}.ph+.k{margin-top:8px}
+h3{margin:14px 0 0;font-size:18px}
+.bad{color:var(--stop);font-weight:700}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);padding-top:4px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px 40px;margin-top:28px}
+.f{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:10px;padding:8px 0;border-top:1.5px solid var(--line);font-size:15px}
+.f b{color:var(--pen)}.f .mute{display:block;font-size:14px}
+dialog.wide{width:min(1100px,calc(100vw - 24px))}
+#day{min-height:44px}
+</style>
+
+<section id="report" aria-label="Report">
+<h2>Reports</h2>
+<div class="row" style="margin:12px 0" role="radiogroup" aria-label="Report"><button class="chip" role="radio" id="rs" data-r="start">Start of shift</button><button class="chip" role="radio" id="re" data-r="end">End of shift</button></div>
+<div id="endFields"><label for="active">Trucks effectively used</label><input id="active" inputmode="numeric" placeholder="Leave blank to skip this line">
+<label for="remark">Other remarks</label><textarea id="remark" rows="2"></textarea></div>
+<div class="msg" id="msgRep"></div>
+<button class="main" data-copy="msgRep">Send to WhatsApp</button>
+<div class="block"><h2>Tally sheets</h2><div class="row" style="margin-top:10px"><button data-exp="pdf">Print or save PDF</button><button data-exp="xls">Send Excel file</button></div><div id="sheet"></div></div>
+<div class="block"><h2>Sign off</h2><div class="sig"><div><label for="clerk">Tally clerk</label><input id="clerk"><label for="s0">Clerk’s signature</label><canvas id="s0"></canvas><button data-clr="0" style="margin-top:6px">Clear</button></div>
+<div><p style="font-weight:600;margin-top:12px">Contractor supervisor</p><p id="supSign" class="mute" style="margin-top:6px"></p></div></div></div>
+<div class="block row"><button class="main" id="endShift">End shift</button><span class="mute" id="endNote"></span></div>
+<div class="block" id="logBox"><h2>Corrections</h2><div id="log" style="margin-top:8px"></div></div>
+</section>
+</main>
+<div id="toast" role="status" hidden><span id="toastText"></span><button id="undo">Undo</button></div>
+<nav aria-label="Screens"><button data-v="tally">Tally</button><button data-v="stops">Stoppages</button><button data-v="report">Report</button><button data-v="live">Live totals</button></nav>
+</div>
+<style>
+dialog{border:0;border-radius:14px;padding:20px;width:min(480px,calc(100vw - 24px));max-height:88vh;overflow:auto;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#000a}
+dialog h2{padding-right:50px}
+.x{position:absolute;top:10px;right:10px;width:44px;padding:0;border:0;font-size:24px}
+.err{color:var(--stop);font-weight:600;margin-top:10px}
+</style>
+<dialog id="dlg"><button class="x" id="dx" aria-label="Close">×</button><div id="db"></div></dialog>
+
+<script>
+window.WEB=true;window.RULES="";
+// The browser's versions of sharing, saving and printing
+window.Android={share:t=>navigator.clipboard.writeText(t).then(()=>RPUI.say('Copied'),()=>RPUI.say('Could not copy.')),buzz(){},
+  async file(n,m,b){const u=Uint8Array.from(atob(b),c=>c.charCodeAt(0)),x=new Blob([u],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    if(window.claude?.use){const d=await claude.use('downloads');if(d)return d.save({filename:n,data:x}).catch(()=>{});return RPUI.say('Downloads are not available here.')}
+    const a=document.createElement('a');a.href=URL.createObjectURL(x);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9e3)},
+  print(t,h){if(window.claude?.use)return RPUI.say('Printing works in the real dashboard, not in this preview.');document.getElementById('pf')?.remove();const f=document.createElement('iframe');f.id='pf';f.style.cssText='position:fixed;width:0;height:0;border:0';f.srcdoc=h;f.onload=()=>{f.contentWindow.focus();f.contentWindow.print()};document.body.append(f)}};
+</script>
+<script>
+window.RP_TESTAS=['clerk'];
+window.RP_TEST=true;
+// Test mode only: made-up trucks, drivers and trips. No real names or figures.
+window.NAMES=(()=>{
+const list=(from,pre)=>({list:[...Array(12).keys()].map(i=>`${from+i} ${pre} Driver ${i+1}`).join('|')});
+const C={Rabotec:list(101,'Sample'),BLOJ:list(1101,'Sample'),AKL:list(2101,'Sample')};
+const EX={Rabotec:'6:10 7:20',BLOJ:'6:05 7:12',AKL:'6:02 8:10'},EXI={Rabotec:['Abore','AB6','EX 1','Sample clerk'],BLOJ:['Abore','AB6','EX 2','Sample clerk'],AKL:['Esaase','EMLG10A','EX 3','Sample clerk']};
+return{C,EX,EXI}})();
+window.SAMPLE=(con,date,until)=>{
+  let n=[...(con+date)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);const rnd=()=>(n=(n*1664525+1013904223)>>>0)/4294967296;
+  const [site,mat,units,clerk]=NAMES.EXI[con],T=NAMES.C[con].list.split('|').map(x=>{const i=x.indexOf(' ');return{no:x.slice(0,i),driver:x.slice(i+1)}}),D=+new Date(date+'T00:00'),min=6e4,gap={Rabotec:78,BLOJ:68,AKL:122}[con];
+  const s0=D+(690+Math.floor(rnd()*60))*min,s1=s0+(20+Math.floor(rnd()*30))*min,why=['Blasting','Queue at Obotan ROM pad','Dust'][Math.floor(rnd()*3)],trips=[];
+  T.forEach((t,i)=>{for(let x=D+(362+i*4+rnd()*4)*min;x<D+1035*min;x+=(gap+rnd()*26-10)*min)if(x<s0||x>s1)trips.push({no:t.no,driver:t.driver,mat,t:Math.round(x/min)*min,ore:false})});
+  trips.sort((a,b)=>a.t-b.t).forEach((x,i)=>x.id=i+1);
+  return{con,site,mat,units,clerk,date,ended:until>=D+1050*min,ev:[],added:[],log:[],stops:s0<=until?[{why,note:'',a:s0,b:s1<=until?s1:null}]:[],trips:trips.filter(x=>x.t<=until)}};
+
+</script>
+<script>
+// What both the clerk app and the web dashboard need to know about a tally
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const CONS=['Rabotec','BLOJ','AKL'],PRE={Rabotec:'TT',BLOJ:'BJ-TT',AKL:'AK-TT'};
+const MATS={Abore:['AB1','AB2','AB3','AB4','AB5','AB6','AB7','AB8'],Esaase:['ES2','ES3','ES8','ES8A','ES9A','ES10A','EMLG10A']};
+const WHY=['Queue at Obotan ROM pad','Blasting','No stockpile released','Excavator down','Dust','Rain or fog','Equipment escort','Community','Safety meeting','Other'];
+const roster=c=>(window.NAMES?.C[c]?.list||'').split('|').filter(Boolean).map(x=>{const i=x.indexOf(' ');return{no:x.slice(0,i),driver:x.slice(i+1),shop:false}});
+const byT=(a,b)=>a.t-b.t||String(a.id).localeCompare(String(b.id),'en',{numeric:true});
+const siteOf=(m,d='')=>Object.keys(MATS).find(k=>MATS[k].includes(m))||(/^E/.test(m)?'Esaase':/^A/.test(m)?'Abore':d);
+// All phones of one contractor on one day read as one crew: one count, one list of trucks
+function crew(con,ph,fixes=[]){
+  const T=roster(con),get=(no,driver='')=>{let t=T.find(x=>x.no===no);if(!t)T.push(t={no,driver,shop:false});return t};
+  ph.forEach(p=>(p.added||[]).forEach(a=>get(a.no,a.driver)));
+  const L=ph.flatMap(p=>(p.trips||[]).map(x=>({...x,p:p.key,clerk:p.clerk}))).sort(byT);
+  // A supervisor's corrections sit on top; the clerk's own entry is never overwritten
+  fixes.slice().sort((a,b)=>(a.at||0)-(b.at||0)).forEach(f=>{const i=L.findIndex(x=>x.p===f.sheet&&String(x.id)===String(f.trip));
+    if(f.kind==='add')L.push({id:f.id,p:'fix',no:f.no,driver:f.driver,mat:f.mat,t:f.t,clerk:f.name,fixed:true});
+    else if(i>=0&&f.kind==='remove')L.splice(i,1);else if(i>=0)Object.assign(L[i],{no:f.no,t:f.t,driver:f.driver,mat:f.mat,fixed:true})});
+  L.sort(byT);
+  const ev=[...L.map(x=>({no:x.no,driver:x.driver,shop:false,t:x.t})),...ph.flatMap(p=>[...(p.ev||[]),...(p.ev?[]:(p.shop||[]).map(no=>({no,shop:true,t:p.trips?.at(-1)?.t||0})))])].sort((a,b)=>a.t-b.t);
+  ev.forEach(e=>{const t=get(e.no);if('driver'in e)t.driver=e.driver;if('shop'in e)t.shop=e.shop;if('gone'in e)t.gone=e.gone});const ran=new Set(L.map(x=>x.no));
+  const st=[];ph.flatMap(p=>(p.stops||[]).map(x=>({...x,mats:[p.mat]}))).sort((a,b)=>a.a-b.a).forEach(x=>{const y=st.find(y=>y.why===x.why&&(y.note||'')===(x.note||'')&&(!y.b||x.a<=y.b));if(y){y.b=!y.b||!x.b?null:Math.max(y.b,x.b);if(!y.mats.includes(x.mats[0]))y.mats.push(x.mats[0])}else st.push(x)});
+  const M=[...new Set(ph.map(p=>p.mat))];st.forEach(x=>{if(x.mats.length<M.length)x.only=x.mats.join(', ')});
+  const mats=[...new Set([...L.map(x=>x.mat),...M])],sites=[...new Set(mats.map(m=>siteOf(m,ph[0]?.site)))].filter(Boolean),U=new Map();ph.forEach(p=>(p.units||'').split(/[,&]/).map(x=>x.trim()).filter(Boolean).forEach(x=>U.set(x.toUpperCase().replace(/\s/g,''),x)));
+  return{con,ph,trucks:T.filter(t=>!t.gone||ran.has(t.no)),every:T,L,stops:st,log:[...ph.flatMap(p=>p.log||[]),...fixes.map(f=>`${f.text} ${f.reason}. By ${f.name}, supervisor.`)],site:sites.join('/'),units:[...U.values()]}}
+const tm=(t,sfx=true)=>{const d=new Date(t),h=d.getHours();return(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+(sfx?(h<12?' am':' pm'):'')};
+const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const pid=(con,no)=>(PRE[con]??'')+' '+no;
+const dur=ms=>{const m=Math.max(0,Math.round(ms/6e4));return m<60?m+' min':Math.floor(m/60)+' h '+(m%60?m%60+' min':'')};
+function matCount(L){const m={};L.forEach(x=>m[x.mat]=(m[x.mat]||0)+1);return Object.entries(m)}
+const stopText=x=>`${x.why}${x.note?' ('+x.note+')':''}${x.only?' at '+x.only:''}: ${tm(x.a)} ${x.b?'to '+tm(x.b)+' ('+dur(x.b-x.a).trim()+')':'till now'}`;
+function sheets(con,L,cell){return matCount(L).map(([m,n])=>`<h3>${esc(m)}, ${n} trip${n===1?'':'s'}</h3><div class="sheet"><table>${sheet(con,L.filter(x=>x.mat===m),cell)}</table></div>`).join('')||'<p class="mute">No trips yet.</p>'}
+function sheet(con,L,cell=x=>(x.fixed?'<u>'+tm(x.t,false)+'</u>':tm(x.t,false))){
+  const rows=[];L.forEach(x=>{let r=rows.find(r=>r.no===x.no&&r.driver===x.driver);if(!r)rows.push(r={no:x.no,driver:x.driver,t:[]});r.t.push(x)});
+  const w=Math.max(1,...rows.map(r=>r.t.length)),I=[...Array(w).keys()];
+  return `<thead><tr><th>Truck</th><th>Total</th><th>Driver</th>${I.map(i=>`<th>${i+1}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(pid(con,r.no))}</b></td><td><b>${r.t.length}</b></td><td>${esc(r.driver)}</td>${I.map(i=>`<td class="p">${r.t[i]?cell(r.t[i]):''}</td>`).join('')}</tr>`).join('')}<tr><td><b>Total</b></td><td><b>${L.length}</b></td><td></td>${I.map(i=>`<td><b>${rows.filter(r=>r.t[i]).length}</b></td>`).join('')}</tr></tbody>`;
+}
+const ymd=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+</script>
+<script>
+// Phone storage, logins, live link (Firebase Realtime Database over REST), PDF, Excel and sharing.
+window.RP=(()=>{
+const $=i=>document.getElementById(i),A=window.Android,UI=()=>window.RPUI;
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+const ROLE={admin:'App admin',asanko:'Asanko management',geology:'Asanko geology',supervisor:'supervisor',clerk:'tally clerk',off:'Access removed'};
+const ID='https://identitytoolkit.googleapis.com/v1/accounts:',TK='https://securetoken.googleapis.com/v1/token?key=';
+const TEST=!!window.RP_TEST;let cfg=get('rompad-cfg',null),me=get('rompad-me',null),tok='',exp=0,skew=0;
+const all=()=>!!me&&['admin','asanko','geology'].includes(me.role),con=()=>me&&!all()?me.con||'':'',canTally=()=>!me||['admin','supervisor','clerk'].includes(me.role);
+const fail=(code,m)=>Object.assign(new Error(m||code),{code});
+// ---------- logins
+const mail=u=>{u=u.trim().toLowerCase();return u.includes('@')?u:u.replace(/[^a-z0-9._-]/g,'')+'@example.com'};
+async function idp(what,body){
+  let r,j;try{r=await fetch(ID+what+'?key='+encodeURIComponent(cfg.key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,returnSecureToken:true})});j=await r.json()}catch(e){throw fail('unavailable','No internet connection. Try again when it is back.')}
+  if(r.ok)return j;const m=j?.error?.message||'';
+  throw fail('auth',/INVALID_LOGIN|EMAIL_NOT_FOUND|INVALID_PASSWORD/.test(m)?'That user name or password is not right.':/EMAIL_EXISTS/.test(m)?'That user name is already taken.':/WEAK_PASSWORD/.test(m)?'Use a password of at least 6 characters.':/USER_DISABLED/.test(m)?'This account has been switched off.':/TOO_MANY/.test(m)?'Too many tries. Wait a few minutes.':/OPERATION_NOT_ALLOWED|CONFIGURATION_NOT_FOUND/.test(m)?'Email and password sign-in is not switched on in Firebase yet.':/API key/i.test(m)?'The web API key is not right.':'Sign-in failed: '+m);
+}
+async function token(force){
+  if(!me)throw fail('revoked');if(!force&&tok&&Date.now()<exp)return tok;
+  let r,j;try{r=await fetch(TK+encodeURIComponent(cfg.key),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(me.refresh)});j=await r.json()}catch(e){throw fail('unavailable')}
+  if(!r.ok){if(r.status>=500)throw fail('unavailable');out('Your sign-in has ended. Sign in again.');throw fail('revoked')}
+  tok=j.id_token;exp=Date.now()+(+j.expires_in-120)*1000;me.refresh=j.refresh_token;put('rompad-me',me);return tok}
+// ---------- test mode: the same database calls, kept in this browser so two tabs can work together
+const TDB='rompad-test-db',ears=new Set(),tat=(o,p)=>p.split('/').filter(Boolean).reduce((a,k)=>a?.[k],o)??null,stamp=v=>v&&typeof v==='object'?v['.sv']?Date.now():Array.isArray(v)?v.map(stamp):Object.fromEntries(Object.entries(v).filter(x=>x[1]!=null).map(([k,x])=>[k,stamp(x)])):v;
+async function tapi(method,path,body){
+  let o=get(TDB,{});if(method==='GET')return tat(o,path);
+  const m=path.match(/^days\/(\w+)\/([\d-]+)\/(sheets|fixes)/);if(m&&tat(o,`days/${m[1]}/${m[2]}/sign/now`)?.on)throw fail('invalid_argument');
+  if(method==='PUT')o=setAt(o,path,body===null?null:stamp(body));else for(const k in body)o=setAt(o,path+'/'+k,body[k]===null?null:stamp(body[k]));
+  if(!put(TDB,o))throw fail('quota_exceeded','This browser has no space left for test data.');setTimeout(()=>ears.forEach(f=>f()),0);return tat(o,path)}
+function tstream(path,on){let was;const f=()=>{const v=tat(get(TDB,{}),path)||{},j=JSON.stringify(v);if(j!==was){was=j;on(v)}},s={stop(){ears.delete(f);streams.delete(s)},kick:f};ears.add(f);streams.add(s);setTimeout(()=>ears.has(f)&&f(),0);return s}
+if(TEST)addEventListener('storage',e=>{if(e.key!==TDB)return;if(e.newValue===null)location.reload();else ears.forEach(f=>f())});
+function sampleDays(){ // past week once, today up to the present minute
+  const now=Date.now();let o=get(TDB,null)||{};const before=JSON.stringify(o);
+  if(!o.setup){const M={};Object.entries(MATS).forEach(([site,a])=>a.forEach(m=>M[m]={site,open:Object.fromEntries(Object.entries({Rabotec:['AB6','AB7'],BLOJ:['AB6','AB7'],AKL:['ES8A','EMLG10A']}).filter(x=>x[1].includes(m)).map(x=>[x[0],true]))}));o.setup={materials:M,trucks:Object.fromEntries(CONS.map(c=>[c,Object.fromEntries(roster(c).map(t=>['n'+t.no,{driver:t.driver,at:1}]))]))}}
+  for(let i=0;i<7;i++){const d=ymd(now-i*864e5);CONS.forEach(c=>{const p=`days/${c}/${d}`,key=d+'_'+c+'_sample';if(i&&tat(o,p+'/sheets/'+key)||tat(o,p+'/sign/now')?.on)return;
+    const x=SAMPLE(c,d,now);if(!x.trips.length)return;const{trips,...m}=x;o=setAt(o,p+'/sheets/'+key,{...m,at:now,trips:Object.fromEntries(trips.map(t=>['t'+t.id,t]))});
+    if(i>1)o=setAt(o,p+'/sign/now',{on:true,uid:'sample',name:'Sample supervisor',at:+new Date(d+'T17:45'),total:trips.length})})}
+  if(JSON.stringify(o)!==before){put(TDB,o);ears.forEach(f=>f())}}
+function testAs(role,c){me={uid:'test-'+role+(c||''),name:role==='clerk'?'':'Test '+(c?c+' ':'')+ROLE[role],role,con:c||''};UI().attach(link());setup0()}
+function testClear(){Object.keys(localStorage).filter(k=>k===TDB||/^rompad-(set|roster-(Rabotec|BLOJ|AKL)|doc-\d{4}-\d\d-\d\d_(Rabotec|BLOJ|AKL)_\w+)$/.test(k)||/^rompad-tally-1(-out|-me)?$/.test(k)).forEach(k=>localStorage.removeItem(k));location.reload()}
+async function api(method,path,body,again){
+  if(TEST)return tapi(method,path,body);
+  const t=await token(again);let r;try{r=await fetch(`${cfg.url}/${path}.json?auth=${t}`,{method,body:body===undefined?undefined:JSON.stringify(body)})}catch(e){throw fail('unavailable')}
+  if(r.status===401||r.status===403){if(!again)return api(method,path,body,true);throw fail('invalid_argument','You do not have access to that.')}
+  if(!r.ok)throw fail('unavailable');return r.json()}
+function use(j){tok=j.idToken;exp=Date.now()+(+j.expiresIn-120)*1000;me={uid:j.localId,refresh:j.refreshToken,role:'off'}}
+async function profile(){
+  const p=await api('GET','users/'+me.uid);const was=me.role+me.con;
+  if(!p||p.role==='off'){out(p?'Your access has been removed. Ask the app admin.':'This account has no role yet. Ask the app admin to add you.');throw fail('revoked')}
+  Object.assign(me,{name:p.name,role:p.role,con:p.con||''});put('rompad-me',me);if(was!==me.role+me.con)UI().attach(link());setup0();if(me.role==='admin'&&window.NAMES)seed()}
+async function signIn(u,p){use(await idp('signInWithPassword',{email:mail(u),password:p}));try{await profile()}catch(e){me=null;tok='';throw e.code==='revoked'?fail('auth','This account has no access. Ask the app admin.'):e}put('rompad-me',me);UI().attach(link());setup0()}
+async function first(name,u,p){let j;try{j=await idp('signUp',{email:mail(u),password:p})}catch(e){if(!/taken/.test(e.message))throw e;j=await idp('signInWithPassword',{email:mail(u),password:p})}
+  use(j);const user={name,role:'admin',user:u.trim().toLowerCase()};try{await api('PUT','users/'+me.uid,user)}catch(e){me=null;tok='';throw e.code==='invalid_argument'?fail('auth','This database already has an admin, or its rules are not in place yet.'):e}
+  Object.assign(me,{name,role:'admin',con:''});put('rompad-me',me);await seed();UI().attach(link());setup0()}
+function out(msg){me=null;tok='';localStorage.removeItem('rompad-me');streams.forEach(s=>s.stop());streams.clear();UI().attach(null);if(msg)UI().say(msg)}
+// ---------- live link: users/<uid>, days/<contractor>/<date>/{sheets,fixes,sign}, setup/{materials,trucks}
+const streams=new Set(),sent={},sentAt={};
+const flat=d=>{const{trips,...m}=d,t={};(trips||[]).forEach(x=>t['t'+x.id]=x);return{m:{...m,by:me.uid},t}};
+const signed={};
+async function send(key,d){
+  if(con()&&d.con!==con()||!canTally())return;if(signed[d.con+d.date])throw fail('locked');
+  const p=`days/${d.con}/${d.date}/sheets/${key}`,n=flat(d),o=sent[key],at={'.sv':'timestamp'};sentAt[key]=Date.now();
+  try{if(!o)await api('PUT',p,{...n.m,trips:n.t,at});
+  else{const q={at,by:me.uid};for(const k in n.m)if(JSON.stringify(n.m[k])!==JSON.stringify(o.m[k]))q[k]=n.m[k]??null;
+    for(const k in{...o.t,...n.t})if(JSON.stringify(n.t[k])!==JSON.stringify(o.t[k]))q['trips/'+k]=n.t[k]??null;
+    await api('PATCH',p,q)}}
+  catch(e){if(e.code==='invalid_argument'&&(await api('GET',`days/${d.con}/${d.date}/sign/now`))?.on){signed[d.con+d.date]=true;throw fail('locked')}throw e}
+  sent[key]=n}
+function setAt(root,path,v){const s=path.split('/').filter(Boolean);if(!s.length)return v||{};let o=root;s.slice(0,-1).forEach(k=>o=(o[k]??={}));if(v===null)delete o[s.at(-1)];else o[s.at(-1)]=v;return root}
+function stream(path,on){
+  if(TEST)return tstream(path,on);
+  let es=null,dead=false,tree={},tries=0,timer=0,beat=0;
+  const s={stop(){dead=true;es?.close();clearTimeout(timer);clearInterval(beat);streams.delete(s)}};streams.add(s);let heard=Date.now();
+  const again=()=>{es?.close();es=null;if(dead)return;clearTimeout(timer);const d=[1,3,6,10][Math.min(tries++,3)]*1000;if(tries>1)UI().late();
+    timer=setTimeout(async()=>{if(tries>2)try{tree=await api('GET',path)||{};on(tree)}catch(e){}open(tries>1)},d)};
+  const open=async fresh=>{if(dead)return;let t;try{t=await token(fresh)}catch(e){return e.code==='revoked'?s.stop():again()}if(dead)return;
+    es=new EventSource(`${cfg.url}/${path}.json?auth=${t}`);heard=Date.now();
+    const got=f=>e=>{heard=Date.now();tries=0;const m=JSON.parse(e.data);if(m)f(m);on(tree)};
+    es.addEventListener('put',got(m=>tree=setAt(tree,m.path,m.data)));
+    es.addEventListener('patch',got(m=>{for(const k in m.data)tree=setAt(tree,m.path+'/'+k,m.data[k])}));
+    es.addEventListener('keep-alive',()=>heard=Date.now());
+    es.addEventListener('cancel',again);es.addEventListener('auth_revoked',()=>{exp=0;again()});es.onerror=again};
+  beat=setInterval(()=>{if(es&&Date.now()-heard>80000)again()},10000);
+  s.kick=()=>{if(!es){tries=0;clearTimeout(timer);open()}};open();return s}
+addEventListener('online',()=>{streams.forEach(s=>s.kick());if(me&&!TEST)profile().catch(()=>{})});
+// Everything about one day that this person may see: sheets, supervisor corrections and sign-offs.
+// Today is a live feed per contractor (browsers allow few open feeds); other days are read again every 20 seconds.
+function poll(path,on){let dead=false,timer=0;const s={stop(){dead=true;clearTimeout(timer);streams.delete(s)},kick(){clearTimeout(timer);go()}};streams.add(s);
+  const go=async()=>{if(dead)return;try{const t=await api('GET',path)||{};if(!dead)on(t)}catch(e){if(e.code==='revoked')return s.stop()}timer=setTimeout(go,20000)};go();return s}
+function watchDay(date,next){
+  const cs=con()?[con()]:CONS,G={},live=TEST||date===ymd(Date.now());
+  const ss=cs.map(c=>(live?stream:poll)(`days/${c}/${date}`,t=>{G[c]=t;signed[c+date]=t.sign?.now?.on===true;
+    for(const i in t.sheets)if(sentAt[i]&&t.sheets[i].at){skew=sentAt[i]-t.sheets[i].at;delete sentAt[i]}
+    if(Object.keys(G).length<cs.length)return;next(unpack(G))}));
+  const stop=()=>ss.forEach(s=>s.stop());stop.again=()=>ss.forEach(s=>s.kick());return stop}
+function unpack(G){const x={shifts:{},fixes:{},signs:{}};for(const c in G){for(const id in G[c].sheets)x.shifts[id]={...G[c].sheets[id],trips:Object.values(G[c].sheets[id].trips||{})};x.fixes[c]=Object.entries(G[c].fixes||{}).map(([id,f])=>({...f,id}));x.signs[c]=G[c].sign||{}}return x}
+const link=()=>!me||!cfg&&!TEST?null:{doc:p=>({set:d=>send(p.split('/')[1],d)}),watchDay};
+const uid4=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const fix=(c,date,f)=>api('PUT',`days/${c}/${date}/fixes/${uid4()}`,{...f,uid:me.uid,name:me.name,at:{'.sv':'timestamp'}});
+const sign=(c,date,on,x)=>{const v={on,uid:me.uid,name:me.name,at:{'.sv':'timestamp'},...x};return api('PATCH',`days/${c}/${date}/sign`,{now:v,['log/'+uid4()]:v})};
+const range=async(c,a,b)=>{if(TEST)return Object.fromEntries(Object.entries(tat(get(TDB,{}),'days/'+c)||{}).filter(([d])=>d>=a&&d<=b).map(([d,v])=>[d,unpack({[c]:v})]));const t=await token();let r;try{r=await fetch(`${cfg.url}/days/${c}.json?orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent('"'+a+'"')}&endAt=${encodeURIComponent('"'+b+'"')}&auth=${t}`)}catch(e){throw fail('unavailable')}if(!r.ok)throw fail('unavailable');const o=await r.json()||{};return Object.fromEntries(Object.entries(o).map(([d,v])=>[d,unpack({[c]:v})]))};
+// ---------- setup the dashboard manages: materials open to each contractor, trucks and drivers
+let SET=get('rompad-set',{materials:{},trucks:{}});
+let mats0=null;
+function setup0(){if(!me)return;mats0?.stop();const on=()=>{put('rompad-set',SET);UI().setup?.()};
+  mats0=stream('setup/materials',t=>{SET.materials=JSON.parse(JSON.stringify(t));on()});
+  Promise.all((con()?[con()]:CONS).map(async c=>{const t=await api('GET','setup/trucks/'+c)||{};SET.trucks[c]=Object.fromEntries(Object.entries(t).map(([k,v])=>[k.replace(/^n/,''),v]))})).then(on,()=>{})}
+async function seed(){const M={};Object.entries(MATS).forEach(([site,a])=>a.forEach(m=>M[m]={site,open:{Rabotec:true,BLOJ:true,AKL:true}}));
+  try{if(!await api('GET','setup/materials'))await api('PUT','setup/materials',M);
+    for(const c of CONS)if(!await api('GET','setup/trucks/'+c)){const T={};[...roster(c),...EXTRA[c].map(no=>({no,driver:''}))].forEach(t=>T['n'+t.no]={driver:t.driver,at:1});if(window.NAMES)await api('PUT','setup/trucks/'+c,T)}}catch(e){}}
+const saveMat=(m,v)=>api('PUT','setup/materials/'+encodeURIComponent(m),v),saveTruck=async(c,no,v)=>{const x=await api('PUT',`setup/trucks/${c}/n${no}`,{...v,at:{'.sv':'timestamp'}});(SET.trucks[c]??={})[no]={...v,at:x?.at>1?x.at:Date.now()};put('rompad-set',SET);UI().setup?.()};
+function matsFor(c){const E=Object.entries(SET.materials);if(!E.length)return MATS;const o={};E.filter(([,v])=>v.open?.[c]).sort((a,b)=>a[0].localeCompare(b[0],'en',{numeric:true})).forEach(([m,v])=>(o[v.site||'Abore']??=[]).push(m));return o}
+// ---------- this phone's own record
+const DOC='rompad-doc-';
+function keep(key,d){put(DOC+key,d)}
+function local(day){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(DOC+day))o[k.slice(DOC.length)]=get(k,{})}return o}
+function prune(){const old=new Date(Date.now()-45*864e5),d=old.getFullYear()+'-'+String(old.getMonth()+1).padStart(2,'0')+'-'+String(old.getDate()).padStart(2,'0');Object.keys(localStorage).filter(k=>/^\d{4}-\d\d-\d\d_(Rabotec|BLOJ|AKL)_/.test(k.slice(DOC.length))&&k.startsWith(DOC)&&k.slice(DOC.length,DOC.length+10)<d).forEach(k=>localStorage.removeItem(k))}
+const EXTRA={Rabotec:['80','101','108','124'],BLOJ:['1012','1083','1107','6075','6090'],AKL:['2061','2110']};
+function remember(c,T){const was=get('rompad-roster-'+c,[]);put('rompad-roster-'+c,T.map(({no,driver,gone})=>({no,driver,gone:!!gone,at:was.find(x=>x.no===no)?.at||0})))}
+function start(c,R){const K=get('rompad-roster-'+c,null)||[...R,...EXTRA[c].map(no=>({no,driver:''}))],t=new Date().setHours(0,0,0,0);
+  Object.entries(SET.trucks[c]||{}).forEach(([no,s])=>{let k=K.find(x=>x.no===no);if(!k)K.push({no,driver:s.driver||'',at:s.at,gone:!!s.off});else if((s.at||0)>(k.at||0)){if(s.at>1)k.driver=s.driver||'';k.at=s.at;k.gone=!!s.off}});put('rompad-roster-'+c,K);
+  return{added:K.filter(x=>!R.some(y=>y.no===x.no)).map(({no,driver})=>({no,driver:driver||''})),ev:K.flatMap(x=>{const b=R.find(y=>y.no===x.no),e=[];if(b&&b.driver!==x.driver)e.push({no:x.no,t,driver:x.driver||''});if(x.gone)e.push({no:x.no,t,gone:true});return e})}}
+// ---------- screens
+const field=(i,l,x='')=>`<label for="${i}">${l}</label><input id="${i}" ${x}>`,go=(i,l)=>`<p class="err" id="aErr" hidden></p><button class="main" id="${i}" style="margin-top:18px;width:100%">${l}</button>`;
+const busy=(b,f)=>async()=>{const e=$('aErr');e.hidden=true;$(b).disabled=true;try{await f()}catch(x){if($('aErr')){$('aErr').textContent=x.message;$('aErr').hidden=false}}if($(b))$(b).disabled=false};
+const code=()=>btoa(cfg.url+'|'+cfg.key),clean=(u,k)=>{u=u.trim().replace(/\/+$/,'');if(!/^https:\/\/[\w.-]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(u)&&!/^http:\/\/127\.0\.0\.1:\d+$/.test(u))throw fail('x','The database link should look like https://name-default-rtdb.firebaseio.com');if(k.trim().length<10)throw fail('x','Enter the web API key.');return{url:u,key:k.trim()}};
+function account(){
+  if(!cfg)return connect();if(!me)return login();
+  UI().open(`<h2>${esc(me.name)}</h2><p class="mute" style="margin-top:6px">${esc((me.con?me.con+' ':'')+ROLE[me.role])}</p><div style="display:grid;gap:10px;margin-top:18px">${me.role==='admin'?`<button class="main" id="aP">People and access</button><button id="aC">${window.WEB?'Links for phones and computers':'Share connection code'}</button>`:''}<button id="aO">Sign out</button></div>`);
+  if($('aP'))$('aP').onclick=people;if($('aC'))$('aC').onclick=()=>window.WEB?UI().links():share('ROM Pad Tally connection code:\n'+code());
+  $('aO').onclick=()=>{UI().close();out()}}
+function connect(){
+  UI().open(`<h2>Connect this phone</h2><p style="margin-top:8px">Paste the connection code from your app admin.</p><label for="cc">Connection code</label><textarea id="cc" rows="3"></textarea>${go('aG','Connect')}<button id="aS" style="margin-top:10px;width:100%">I am setting this up for the first time</button>`);
+  $('aG').onclick=busy('aG',async()=>{let v;try{v=atob($('cc').value.trim().split(/\s+|#c=/).pop()).split('|')}catch(e){}if(v?.length!==2)throw fail('x','That code is not complete. Copy the whole code and try again.');cfg=clean(...v);put('rompad-cfg',cfg);login()});
+  $('aS').onclick=setup}
+function setup(){
+  UI().open(`<h2>Set up the live database</h2><ol style="padding-left:20px;margin:12px 0"><li>On a computer, open console.firebase.google.com and create a project.</li><li>Under Realtime Database, create a database in locked mode.</li><li>Open its Rules tab, replace everything with the rules below, and publish.</li><li>Under Authentication, switch on Email/Password.</li><li>Copy the database link, and the Web API key from Project settings.</li></ol><button id="aR">${window.WEB?'Copy the rules':'Send me the rules'}</button>${field('su','Database link','inputmode="url" placeholder="https://…firebaseio.com"')}${field('sk','Web API key','autocomplete="off"')}<h2 style="margin-top:22px;font-size:22px">First admin account</h2>${field('sn','Your name')}${field('sm','User name','autocapitalize="none"')}${field('sp','Password','type="password"')}${go('aG','Create admin and connect')}`);
+  $('aR').onclick=async()=>share(window.RULES||await(await fetch('rules.json')).text());
+  $('aG').onclick=busy('aG',async()=>{const c=clean($('su').value,$('sk').value),n=$('sn').value.trim();if(!n||!$('sm').value.trim())throw fail('x','Enter your name and a user name.');cfg=c;try{await first(n,$('sm').value,$('sp').value)}catch(e){cfg=null;throw e}put('rompad-cfg',cfg);UI().say('Connected. Add your people next.');people()})}
+function login(){
+  UI().open(`<h2>Sign in</h2>${field('lu','User name','autocapitalize="none" autocomplete="username"')}${field('lp','Password','type="password" autocomplete="current-password"')}${go('aG','Sign in')}<button id="aX" style="margin-top:10px;width:100%">Use a different connection code</button>`);
+  $('aG').onclick=busy('aG',async()=>{await signIn($('lu').value,$('lp').value);UI().close();UI().say('Signed in as '+me.name)});$('aX').onclick=()=>{cfg=null;localStorage.removeItem('rompad-cfg');connect()}}
+async function people(){
+  UI().open('<h2>People and access</h2><p style="margin-top:10px">Loading…</p>');let U;try{U=await api('GET','users')||{}}catch(e){return UI().open('<h2>People and access</h2><p class="err">Could not load. Check the internet and try again.</p>')}
+  const roles=r=>[['clerk','Tally clerk'],['supervisor','Contractor supervisor'],['asanko','Asanko management'],['geology','Asanko geology (releases stockpiles)'],['admin','App admin'],...(r?[['off','No access']]:[])].map(([v,l])=>`<option value="${v}"${v===r?' selected':''}>${l}</option>`).join(''),cons=c=>CONS.map(x=>`<option${x===c?' selected':''}>${x}</option>`).join('');
+  UI().open(`<h2>People and access</h2><button class="main" id="aN" style="margin:14px 0;width:100%">Add a person</button>${Object.entries(U).sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([k,u])=>`<div class="li"><div><b>${esc(u.name)}</b><br><span class="mute">${esc((u.con?u.con+' ':'')+(ROLE[u.role]||u.role))}, ${esc(u.user)}</span></div>${k===me.uid?'':`<button data-u="${esc(k)}">Change</button>`}</div>`).join('')}`);
+  const form=(u,k)=>{UI().open(`<h2>${u?esc(u.name):'Add a person'}</h2>${u?'':field('pn','Name')+field('pu','User name','autocapitalize="none" placeholder="mary.rabotec"')+field('pp','First password','autocapitalize="none"')}<label for="pr">Role</label><select id="pr">${roles(u?.role)}</select><div id="pcB"><label for="pc">Contractor</label><select id="pc">${cons(u?.con)}</select></div>${go('aG','Save')}`);
+    const f=()=>$('pcB').hidden=!['clerk','supervisor'].includes($('pr').value);f();$('pr').onchange=f;
+    $('aG').onclick=busy('aG',async()=>{const role=$('pr').value,c=['clerk','supervisor'].includes(role)?$('pc').value:null;let id=k,b;
+      if(u)b={...u,role,con:c};else{const n=$('pn').value.trim(),us=$('pu').value.trim().toLowerCase();if(!n||!us)throw fail('x','Enter a name and a user name.');id=(await idp('signUp',{email:mail(us),password:$('pp').value})).localId;b={name:n,user:us,role,con:c}}
+      await api('PUT','users/'+id,b);people()})};
+  $('aN').onclick=()=>form();document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>form(U[b.dataset.u],b.dataset.u))}
+// ---------- sharing, PDF and Excel
+const share=t=>A?A.share(t):navigator.clipboard?.writeText(t);
+const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const grid=L=>{const r=[];L.forEach(x=>{let q=r.find(q=>q.no===x.no&&q.driver===x.driver);if(!q)r.push(q={no:x.no,driver:x.driver,t:[]});q.t.push(x.t)});return r};
+function pdfHtml(k,day,h){
+  const mats=[...new Set(k.L.map(x=>x.mat))],sig=(l,w=[])=>`<svg viewBox="0 0 300 110" width="170" height="62">${l.map(s=>`<polyline fill="none" stroke="#1d3fb8" stroke-width="2.5" points="${s.map(p=>p[0]*300+','+p[1]).join(' ')}"/>`).join('')}</svg>`;
+  return `<!DOCTYPE html><meta charset="utf-8"><title>${esc(k.con)} tally ${day}</title><style>@page{size:A4 landscape;margin:10mm}body{font:11px Arial,sans-serif;color:#000}section{page-break-after:always}section:last-child{page-break-after:auto}h1{font-size:18px;margin:0}p{margin:4px 0 8px;font-size:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #555;padding:3px 5px;text-align:left;white-space:nowrap}tr{page-break-inside:avoid}thead{display:table-header-group}.e{display:flex;gap:40px;margin-top:12px;align-items:flex-end;page-break-inside:avoid}</style>`+
+  (mats.length?mats:['']).map(m=>{const L=k.L.filter(x=>x.mat===m),R=grid(L),w=Math.max(10,...R.map(r=>r.t.length)),I=[...Array(w).keys()],cl=[...new Set(L.map(x=>x.clerk).filter(Boolean))].join(', ');
+    return `<section><h1>${esc(k.con)}: ${esc(h.site(m)||k.site)} ore rehandling tally sheet</h1><p>${nice(day)} &nbsp; Material: <b>${esc(m)}</b> &nbsp; Excavators: ${esc(k.units.join(', '))} &nbsp; Total trips: <b>${L.length}</b></p><table><thead><tr><th>No</th><th>Driver</th><th>Truck</th>${I.map(i=>`<th>${i+1}</th>`).join('')}<th>Total</th></tr></thead><tbody>${R.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.driver)}</td><td>${esc(h.id(k.con,r.no))}</td>${I.map(j=>`<td>${r.t[j]?tm(r.t[j],false):''}</td>`).join('')}<td><b>${r.t.length}</b></td></tr>`).join('')}<tr><td></td><td><b>Total</b></td><td></td>${I.map(j=>`<td><b>${R.filter(r=>r.t[j]).length||''}</b></td>`).join('')}<td><b>${L.length}</b></td></tr></tbody></table>
+    ${k.stops.length?`<p style="margin-top:10px"><b>Stoppages:</b> ${k.stops.map(x=>esc(h.stop(x))).join('; ')}</p>`:''}<div class="e"><div>Tally clerk: ${esc(cl||h.clerk)}<br>${sig(h.sig)}</div><div>Contractor supervisor: ${h.sign?.on?`<b>${esc(h.sign.name)}</b><br>Signed off ${esc(new Date(h.sign.at).toLocaleDateString('en-GB'))} at ${tm(h.sign.at)}`:'not signed off yet'}</div></div></section>`}).join('')}
+const crcT=[...Array(256).keys()].map(n=>{for(let k=8;k--;)n=n&1?0xEDB88320^n>>>1:n>>>1;return n>>>0}),crc=b=>{let c=-1;for(const x of b)c=crcT[(c^x)&255]^c>>>8;return(c^-1)>>>0};
+function zip(files){const E=new TextEncoder,parts=[],cd=[];let off=0;const h=(sig,n,b,o)=>{const c=o!==undefined,d=new DataView(new ArrayBuffer(c?46:30)),s=c?2:0;d.setUint32(0,sig,true);if(c)d.setUint16(4,20,true);d.setUint16(4+s,20,true);d.setUint16(12+s,0x5a21,true);d.setUint32(14+s,crc(b),true);d.setUint32(18+s,b.length,true);d.setUint32(22+s,b.length,true);d.setUint16(26+s,n.length,true);if(c)d.setUint32(42,o,true);return new Uint8Array(d.buffer)};
+  for(const[n,t]of files){const nb=E.encode(n),b=E.encode(t);parts.push(h(0x04034b50,nb,b),nb,b);cd.push(h(0x02014b50,nb,b,off),nb);off+=30+nb.length+b.length}
+  const cl=cd.reduce((a,x)=>a+x.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cl,true);e.setUint32(16,off,true);
+  const all=[...parts,...cd,new Uint8Array(e.buffer)],o=new Uint8Array(all.reduce((a,x)=>a+x.length,0));let p=0;all.forEach(x=>{o.set(x,p);p+=x.length});return o}
+function xlsx(sheets){const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',N='http://schemas.openxmlformats.org/',col=i=>String.fromCharCode(65+i);
+  const cell=(v,i,r)=>v==null||v===''?'':v.f?`<c r="${col(i)}${r}"><f>${esc(v.f)}</f><v>${v.v}</v></c>`:v.time!==undefined?`<c r="${col(i)}${r}" s="2"><v>${v.time}</v></c>`:v.date!==undefined?`<c r="${col(i)}${r}" s="3"><v>${v.date}</v></c>`:typeof v==='number'?`<c r="${col(i)}${r}"><v>${v}</v></c>`:`<c r="${col(i)}${r}"${r===1?' s="1"':''} t="inlineStr"><is><t>${esc(v)}</t></is></c>`;
+  return zip([['[Content_Types].xml',X+`<Types xmlns="${N}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+  ['_rels/.rels',X+`<Relationships xmlns="${N}package/2006/relationships"><Relationship Id="rId1" Type="${N}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+  ['xl/workbook.xml',X+`<workbook xmlns="${N}spreadsheetml/2006/main" xmlns:r="${N}officeDocument/2006/relationships"><sheets>${sheets.map((s,i)=>`<sheet name="${esc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+  ['xl/_rels/workbook.xml.rels',X+`<Relationships xmlns="${N}package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="${N}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId99" Type="${N}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+  ['xl/styles.xml',X+`<styleSheet xmlns="${N}spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="h:mm AM/PM"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="165" applyNumberFormat="1"/></cellXfs></styleSheet>`],
+  ...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,X+`<worksheet xmlns="${N}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"${i?'':' tabSelected="1"'}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${s.w.map((w,j)=>`<col min="${j+1}" max="${j+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${s.rows.map((r,y)=>`<row r="${y+1}">${r.map((v,x)=>cell(v,x,y+1)).join('')}</row>`).join('')}</sheetData></worksheet>`])])}
+function book(k,day,h){
+  const [y,m,d]=day.split('-').map(Number),D={date:Date.UTC(y,m-1,d)/864e5+25569},T=t=>{const x=new Date(t);return{time:(x.getHours()*60+x.getMinutes())/1440}},n=k.L.length;
+  const by={};k.L.forEach(x=>{const q=by[x.no+'|'+x.mat]??={no:x.no,mat:x.mat,n:0};q.n++});const B=Object.values(by).sort((a,b)=>a.no-b.no||a.mat.localeCompare(b.mat));
+  return xlsx([{name:'Trips',w:[12,12,10,12,14,24,12,18,22],rows:[['Date','Contractor','Site','Material','Truck','Driver','Departed','Clerk','Broke down with ore'],...k.L.map(x=>[D,k.con,h.site(x.mat)||k.site,x.mat,h.id(k.con,x.no),x.driver,T(x.t),x.clerk||'',x.ore?x.ore===true?'Yes':x.ore:''])]},
+  {name:'Trips by truck',w:[14,12,10],rows:[['Truck','Material','Trips'],...B.map(b=>[h.id(k.con,b.no),b.mat,{f:`COUNTIFS(Trips!E:E,"${h.id(k.con,b.no)}",Trips!D:D,"${b.mat}")`,v:b.n}]),['Total','',{f:B.length?`SUM(C2:C${B.length+1})`:'0',v:n}]]},
+  {name:'Stoppages',w:[28,24,12,12,16],rows:[['Reason','Note','Started','Ended','Material'],...k.stops.map(x=>[x.why,x.note||'',T(x.a),x.b?T(x.b):'Not ended',x.only||'All'])]},
+  {name:'Corrections',w:[110],rows:[['Correction'],...k.log.map(x=>[x])]}])}
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
+function exp_(kind,k,day,h){const name=`${k.con} tally ${day}`;if(kind==='pdf'){const x=pdfHtml(k,day,h);A?A.print(name,x):(window.__pdf=x)}else{const u=book(k,day,h);A?A.file(name+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',b64(u)):(window.__xlsx=b64(u))}}
+function strip(){const e=$('acct');if(!e)return;if(TEST){e.innerHTML='<span>Test version. Trips stay in this browser.</span><a href="index.html#live" target="_blank">Open the dashboard</a>';document.body.dataset.role='own';return}e.innerHTML=me?`<span>${esc(me.name)}, ${esc((me.con?me.con+' ':'')+ROLE[me.role])}</span><button data-acct="1">Account</button>`:`<span>${cfg?'Not signed in. This phone keeps its own record.':'Not connected. This phone keeps its own record.'}</span><button data-acct="1">${cfg?'Sign in':'Connect'}</button>`;
+  document.body.dataset.role=me?(all()?(canTally()?'admin':'viewer'):'own'):'none'}
+document.addEventListener('click',e=>{if(e.target.closest('[data-acct]'))account()});
+prune();
+return{con,all,canTally,watchDay,fix,sign,range,matsFor,set:()=>SET,saveMat,saveTruck,people,xlsx,b64,pdfHtml,book,code:()=>cfg&&code(),connected:()=>!!cfg,useCode(v){try{const p=atob(v).split('|');cfg=clean(...p);put('rompad-cfg',cfg);return true}catch(e){return false}},signOut:()=>out(),me:()=>me,link,keep,local,remember,start,share,strip,account,export:exp_,native:!!A,buzz:()=>A?.buzz(),
+  clock:()=>Math.abs(skew)>120000?`This phone’s clock is ${Math.round(Math.abs(skew)/6e4)} min ${skew>0?'fast':'slow'}. Set it to automatic. `:'',
+  test:TEST,testAs,testClear,sampleDays,
+  begin(){if(TEST){sampleDays();return testAs(...(window.RP_TESTAS||['asanko']))}if(me){UI().attach(link());profile().catch(()=>{})}},_t:{mail,setAt}}
+})();
+
+</script>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const KEY='rompad-tally-1',GAP=30;
+const blank=o=>({trips:[],stops:[],log:[],active:'',remark:'',rep:'',clerk:'',sig:[[],[]],ev:[],added:[],id:1,demo:false,ended:false,...o});
+function example(upto=12*60+30,con='Rabotec'){
+  const day=new Date(2026,11,21),[site,mat,units,clerk]=NAMES.EXI[con],S=blank({demo:true,con,site,mat,units,clerk}),R=roster(con);
+  NAMES.EX[con].split('\n').forEach((r,i)=>r.split(' ').forEach(x=>{let[h,m]=x.split(':').map(Number);if(h<6)h+=12;if(h*60+m<=upto)S.trips.push({id:S.id++,no:R[i].no,driver:R[i].driver,mat,t:+day+(h*60+m)*6e4})}));
+  S.clock=+day+upto*6e4;return S}
+let S,off=0,view='tally',kind='end',due=false,last=null,tt=0;
+const now=()=>Date.now()+off;
+const load=s=>{S=s;off=S.demo?S.clock-Date.now():0};
+const save=()=>{S.clock=now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const own=()=>S.trips.filter(x=>!x.void).sort(byT);
+const ME=()=>S.key||'own',lock=()=>!S.demo&&SIGN[S.con]?.now?.on?SIGN[S.con].now:null,mates=()=>S.demo?[]:Object.entries({...RP.local(S.date),...TODAY}).filter(([k,x])=>k!==S.key&&x.con===S.con&&x.date===S.date).map(([key,x])=>({...x,key}));
+const team=()=>crew(S.con,[{...S,key:ME(),trips:own()},...mates()],S.demo||S.date!==today0?[]:FIXES[S.con]||[]),live=()=>team().L;
+const at=v=>{const d=new Date(S.trips[0]?.t||now()),[h,m]=v.split(':');d.setHours(+h,+m,0,0);return +d};
+const id=no=>pid(S.con,no),truck=no=>team().trucks.find(x=>x.no===no);
+const tally=n=>{let x=0,p='';for(let i=1;i<=n;i++){if(i%5){p+=`M${x+2} 2V18`;x+=5}else{p+=`M${x-20} 16L${x+2} 4`;x+=6}}return `<svg viewBox="0 0 ${Math.max(x,4)} 20" height="20" aria-hidden="true"><path d="${p}"/></svg>`};
+
+function draw(){
+  const K=team(),L=K.L,by={};L.forEach(x=>(by[x.no]??=[]).push(x));
+  document.body.dataset.g=gate?1:0;const date=t=>new Date(t).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+  $('who').textContent=gate?'Open a tally sheet':S.con+', '+siteOf(S.mat,S.site);$('total').textContent=gate?'':L.length;
+  $('hsub').textContent=gate?date(Date.now()):K.ph.length>1?matCount(L).map(x=>x.join(' ')).join(' + ')+`, from ${K.ph.length} phones`:date(now());
+  $('matBtn').textContent=S.mat+' · change material';
+  $('newShift').textContent=S.demo?'Start my own sheet':'New sheet';
+  const q=$('find').value.trim().toLowerCase();
+  let T=K.trucks.filter(t=>!q||t.no.includes(q)||t.driver.toLowerCase().includes(q));
+  const lt=t=>by[t.no]?.at(-1)?.t??0;
+  T.sort(due?(a,b)=>a.shop-b.shop||lt(a)-lt(b):(a,b)=>a.no-b.no);
+  $('sort').setAttribute('aria-pressed',due);
+  $('grid').innerHTML=T.map(t=>{const r=by[t.no]||[],z=r.at(-1),ore=z?.ore;return `<div class="t${t.shop?' shop':''}${ore?' ore':''}${last&&last===z?.id&&z.p===ME()?' just':''}"><button class="go" data-go="${esc(t.no)}" aria-label="Record ${esc(id(t.no))}, ${r.length} trips"><span class="num">${esc(t.no)}</span><span class="d">${esc(t.driver||'No driver')}</span><span class="m">${tally(r.length)}<span>${ore?'With ore':t.shop?'Workshop':z?tm(z.t,false):''}</span></span></button><button class="more" data-more="${esc(t.no)}" aria-label="Details for ${esc(id(t.no))}">⋮</button></div>`}).join('')||'<p class="mute">No truck matches. Clear the search or add a truck.</p>';
+  drawStops(K);drawReport(K);if(gate)drawGate();
+  document.body.dataset.v=view;if(view==='live')drawLive();status();tick();
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.v===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+}
+const dmy=s=>{const d=new Date(live()[0]?.t??now());return[String(d.getDate()).padStart(2,'0'),String(d.getMonth()+1).padStart(2,'0'),d.getFullYear()].join(s)};
+function drawStops(K){
+  const o=S.stops.find(x=>!x.b);$('halt').hidden=!o;if(o)$('haltText').textContent=`${o.why}: stopped since ${tm(o.a)}, ${dur(now()-o.a)}`;
+  $('why').innerHTML=WHY.map((w,i)=>`<button data-why="${i}" ${o?'disabled style="opacity:.45"':''}>${w}</button>`).join('');
+  $('stopList').innerHTML=S.stops.length?S.stops.map((x,i)=>`<div class="li"><div>${esc(stopText(x))}</div><button data-stop="${i}">Edit</button></div>`).reverse().join(''):'<p class="mute">None recorded on this sheet.</p>';
+  $('stopList').innerHTML+=K.ph.filter(p=>p.key!==ME()).flatMap(p=>(p.stops||[]).map(x=>`<div class="li"><div>${esc(p.mat)}, ${esc(p.clerk||'other phone')}: ${esc(stopText(x))}</div></div>`)).join('');
+}
+function repText(K=team()){
+  const L=K.L,f=L[0],z=L.at(-1),m=matCount(L),u=K.units,n=new Set(L.map(x=>x.no)).size,avail=K.trucks.filter(t=>!t.shop).length,Site=K.site,cur=[...new Set(K.ph.map(p=>(p.trips||[]).slice().sort(byT)[0]?.mat??p.mat))].join('/');
+  const day=new Date(f?.t??now()).toLocaleDateString('en-GB',{weekday:'long'}).toUpperCase(),site=Site.toUpperCase(),mats=m.map(x=>x[0]).join('/')||cur;
+  const lu=`${u.length} loading unit${u.length===1?'':'s'}`,ore=L.filter(x=>x.ore).map(x=>`${id(x.no)} broke down with ore${x.ore===true?'':' at '+x.ore}, not yet weighed`),st=K.stops.map(stopText),rm=S.remark.trim()?[S.remark.trim()]:[],nb=[...st,...ore,...rm];
+  if(kind==='start'){const F=f?`${id(f.no)} at ${tm(f.t)}`:'not yet departed';
+    return({Rabotec:[`*${dmy('-')}*`,`*Rabotec - ${Site}* Rehandling.`,`Material type: *${cur}*`,`First truck ${F}`,'',`Truck availability - *${avail}*`,`Loading units - *${u.length}* (${u.join(' & ')})`],
+    BLOJ:[`*${day}; ${dmy('-')}*`,`*BLOJ - ${site} REHANDLING*`,`*MATERIAL TYPE: ${cur}*`,'',`*** First Truck: ${f?id(f.no):'-'}.`,`*** Take off Time: ${f?tm(f.t):'-'}.`,`*** ${lu} (${u.join(' & ')}).`,`*** ${avail} trucks.`],
+    AKL:[dmy('-'),`*AKL ${site} REHANDLING*`,`*MATERIAL TYPE: ${cur}*`,'',`** First truck was ${F}`,`** Number of trucks= ${avail}`,`** Loading units= ${u.length}`]})[S.con].join('\n')}
+  const Z=z?`${id(z.no)}`:'-',zt=z?tm(z.t):'-',a=S.active.trim();
+  return({Rabotec:[`*${dmy(' - ')}*`,`*Rabotec-${Site}* Rehandling update.`,'','*Material type:*',...m.map(x=>`${x[0]} ............ ${x[1]}`),`*Total Trips ...... ${L.length}*`,'','*REMARKS:*',`Trucks utilised ...... ${n}`,`Loading units ........ ${u.length}`,`Last truck ${Z} departed at ${zt}`,...(a?[`Out of the ${n} trucks utilised, ${a} trucks were effectively used.`]:[]),...nb.map(x=>'NB: '+x)],
+  BLOJ:[`*${day}; ${dmy('-')}*`,`*BLOJ - ${site} REHANDLING*`,...m.map(x=>`*${x[0]} - ${x[1]} trips*`),...(m.length>1?[`*TOTAL - ${L.length} trips*`]:[]),'',`*** ${lu} used (${u.join(' & ')}).`,`*** ${a?a+' active trucks used out of '+n:n+' trucks used'}.`,...nb.map(x=>'*** '+x),`*** Last truck: ${Z} @ ${zt}.`],
+  AKL:[dmy('-'),`*AKL ${site} REHANDLING*`,`*MATERIAL TYPE: ${mats}*`,...(m.length>1?m.map(x=>`${x[0]}= ${x[1]} TRIPS`):[]),`*TOTAL= ${L.length} TRIPS*`,'',`* We used ${n} trucks with ${lu}${a?', '+a+' were effective':''}`,...nb.map(x=>'* '+x),'',`** Last truck was ${Z} at ${zt}`]})[S.con].join('\n')}
+function drawReport(K){
+  document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-checked',b.dataset.r===kind));$('endFields').hidden=kind!=='end';
+  $('msgRep').textContent=repText(K);
+  for(const k of['active','remark','clerk'])if(document.activeElement!==$(k))$(k).value=S[k];
+  $('supSign').textContent=lock()?`Signed off by ${lock().name} at ${tm(lock().at)}.`:RP.me()?'Not signed off yet. The supervisor signs on the web dashboard.':'The supervisor signs on the web dashboard once this phone is connected.';
+  $('sheet').innerHTML=sheets(S.con,K.L);
+  $('endShift').textContent=S.ended?'Reopen my sheet':'End my sheet';$('endNote').textContent=S.ended?'The live totals show this sheet as ended.':K.ph.length>1?'The report above combines all your contractor’s phones.':'';
+  $('logBox').hidden=!K.log.length;$('log').innerHTML=K.log.map(x=>`<div class="li"><div>${esc(x)}</div></div>`).reverse().join('');
+  sigs();
+}
+const ch=()=>{save();queue();draw()};
+const say=(t,u)=>{$('toastText').textContent=t;$('undo').hidden=!u;$('undo').onclick=()=>{u();$('toast').hidden=true;ch()};$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,8000)};
+const open=h=>{$('dlg').classList.remove('wide');$('db').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()},close=()=>$('dlg').close();
+$('dx').onclick=close;
+
+function rec(no,driver){
+  const x={id:S.id++,no,driver,mat:S.mat,t:now()};RP.buzz();S.trips.push(x);S.ended=false;last=x.id;const n=live().filter(y=>y.no===no).length;close();ch();
+  say(`${id(no)} left at ${tm(x.t)}, trip ${n}`,()=>{S.trips=S.trips.filter(y=>y!==x);last=null});
+}
+const names=()=>[...new Set(team().trucks.map(t=>t.driver).filter(Boolean))].sort();
+const drvField=v=>`<label for="drv">Driver</label><input id="drv" list="dl" value="${esc(v)}" autocomplete="off"><datalist id="dl">${names().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
+function tap(no){
+  const lk=lock();if(lk){open(`<h2>This day is signed off</h2><p style="margin-top:8px">${esc(lk.name)} signed it off at ${tm(lk.at)}. Ask your supervisor to reopen the day on the dashboard.</p><button class="main" id="no" style="margin-top:18px">Close</button>`);$('no').onclick=close;return}
+  const t=truck(no),L=live(),z=L.filter(x=>x.no===no).at(-1),o=L.filter(x=>x.driver===t.driver).at(-1),mins=z?(now()-z.t)/6e4:999,h=S.stops.find(x=>!x.b);
+  if(z&&mins<GAP){open(`<h2>${esc(id(no))} left ${mins<1?'just now':Math.round(mins)+' min ago'}</h2><p style="margin-top:8px">It was recorded at ${tm(z.t)}${z.p!==ME()?' on '+esc(z.mat)+' by '+esc(z.clerk||'another phone'):''}. Record another trip?</p><div class="row" style="margin-top:18px"><button class="main" id="no">Don’t record</button><button id="yes">Record anyway</button></div>`);$('no').onclick=close;$('yes').onclick=()=>who();return}
+  if(h){open(`<h2>Haulage is marked as stopped</h2><p style="margin-top:8px">${esc(h.why)} since ${tm(h.a)}. Has it ended?</p><div class="row" style="margin-top:18px"><button class="main" id="yes">End stoppage and record</button><button id="keep">Record only</button></div>`);$('yes').onclick=()=>{h.b=now();who()};$('keep').onclick=()=>who();return}
+  who();
+  function who(){
+    if(!t.driver||o&&o.no!==no){open(`<h2>Who is driving ${esc(id(no))}?</h2>${o&&t.driver?`<p style="margin-top:8px">${esc(t.driver)} last left on ${esc(id(o.no))} at ${tm(o.t)}${o.p!==ME()?', from '+esc(o.mat):''}.</p>`:''}${drvField(t.driver)}<button class="main" id="yes" style="margin-top:16px">Record trip</button>`);$('yes').onclick=()=>rec(no,$('drv').value.trim());return}
+    rec(no,t.driver)}
+}
+function more(no){
+  const t=truck(no),r=live().filter(x=>x.no===no),zz=r.at(-1),z=zz&&zz.p===ME()?S.trips.find(x=>x.id===zz.id):null,E=e=>S.ev.push({no,t:now(),...e});
+  open(`<h2>${esc(id(no))}</h2>${drvField(t.driver)}<div class="row" style="margin-top:14px"><button id="shop">${t.shop?'Back from workshop':'In workshop'}</button>${z?`<button id="ore">${z.ore?'Ore now weighed':'Broke down with ore'}</button>`:''}${r.length?'':'<button id="gone">Take off the list</button>'}</div>
+  <div style="margin-top:18px">${r.map((x,i)=>`<div class="li"><div><b>Trip ${i+1}</b> ${tm(x.t)}, ${esc(x.mat)}${x.ore?', with ore':''}</div>${x.fixed?'<span class="mute">Corrected by supervisor</span>':x.p===ME()&&!lock()?`<button data-edit="${x.id}">Edit</button>`:`<span class="mute">${esc(x.clerk||'Other phone')}</span>`}</div>`).join('')||'<p class="mute">No trips yet.</p>'}</div><button id="miss" style="margin-top:8px">Add a missed trip</button>`);
+  $('drv').onchange=()=>{E({driver:$('drv').value.trim()});ch()};
+  $('shop').onclick=()=>{E({shop:!t.shop});close();ch()};
+  if(z)$('ore').onclick=()=>{if(z.ore){z.ore=false;close();ch();return}open(`<h2>Where did ${esc(id(no))} stop?</h2><label for="loc">Location</label><input id="loc" placeholder="Such as Abore intersection"><button class="main" id="yes" style="margin-top:16px">Save</button>`);$('yes').onclick=()=>{z.ore=$('loc').value.trim()||true;E({shop:true});close();ch()}};
+  if($('gone'))$('gone').onclick=()=>{E({gone:true});close();ch();say(id(no)+' is off the list',()=>E({gone:false}))};
+  $('miss').onclick=()=>edit(null,no);
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>edit(S.trips.find(x=>x.id==b.dataset.edit),no));
+}
+function edit(x,no){
+  open(`<h2>${x?'Edit trip':'Add a missed trip'}, ${esc(id(no))}</h2><label for="et">Departure time</label><input id="et" type="time" value="${hm(x?.t??now())}">${drvField(x?.driver??truck(no).driver)}<label for="em">Material</label><select id="em">${matOpts(x?.mat??S.mat)}</select>
+  <label for="er">Reason</label><select id="er"><option value="">Choose a reason</option><option>Missed at the time</option><option>Wrong truck tapped</option><option>Wrong time</option><option>Wrong driver or material</option></select><p class="err" id="ee" hidden>Choose a reason first.</p><div class="row" style="margin-top:16px"><button class="main" id="yes">Save</button>${x?'<button id="del">Remove trip</button>':''}</div>`);
+  const why=()=>{const v=$('er').value;$('ee').hidden=!!v;return v};
+  $('yes').onclick=()=>{const w=why();if(!w||!$('et').value)return;const d=$('drv').value.trim(),m=$('em').value||S.mat,same=x&&hm(x.t)===$('et').value,t=same?x.t:at($('et').value);
+    if(t>now()+6e4){$('ee').textContent='That time has not happened yet.';$('ee').hidden=false;return}
+    if(x){S.log.push(`${id(no)}: ${tm(x.t)}, ${x.driver}, ${x.mat} changed to ${tm(t)}, ${d}, ${m}. ${w}.`);Object.assign(x,{t,driver:d,mat:m})}
+    else{S.trips.push({id:S.id++,no,driver:d,mat:m,t});S.log.push(`${id(no)}: trip at ${tm(t)} added at ${tm(now())}. ${w}.`)}close();ch()};
+  if(x)$('del').onclick=()=>{const w=why();if(!w)return;x.void=true;S.log.push(`${id(no)}: trip at ${tm(x.t)} removed. ${w}.`);close();ch()};
+}
+function matOpts(cur,extra='',con=S.con){const K=RP.matsFor(con),all=Object.values(K).flat();return extra+Object.entries(K).map(([k,v])=>`<optgroup label="${k}">${v.map(m=>`<option${m===cur?' selected':''}>${m}</option>`).join('')}</optgroup>`).join('')+(cur&&!all.includes(cur)?`<option selected>${esc(cur)}</option>`:'')}
+const OTHER='<option value="?">Not on the list</option>',PICK='<option value="" disabled selected>Choose a material</option>';
+$('matBtn').onclick=()=>{open(`<h2>What material are you picking now?</h2><p style="margin:8px 0 14px">Trips already recorded keep their material.</p><select id="cm" aria-label="Material">${matOpts(S.mat)}${OTHER}</select><div id="co" hidden><label for="cn">Material ID</label><input id="cn"></div><button class="main" id="yes" style="margin-top:16px;width:100%">Use this material</button>`);
+  $('cm').onchange=()=>$('co').hidden=$('cm').value!=='?';
+  $('yes').onclick=()=>{const m=$('cm').value==='?'?$('cn').value.trim().toUpperCase():$('cm').value;if(!m)return;const o=[S.mat,S.site];S.mat=m;S.site=siteOf(m,S.site);close();ch();if(m!==o[0])say(`Now picking ${m}`,()=>[S.mat,S.site]=o)}};
+$('addTruck').onclick=()=>{open(`<h2>Add a truck</h2><label for="an">Truck number</label><input id="an" inputmode="numeric">${drvField('')}<p class="err" id="ae" hidden></p><button class="main" id="yes" style="margin-top:16px">Add truck</button>`);
+  $('yes').onclick=()=>{const n=$('an').value.trim(),off=team().every.find(x=>x.no===n&&x.gone);if(off){S.ev.push({no:n,t:now(),gone:false,...($('drv').value.trim()?{driver:$('drv').value.trim()}:{})});close();ch();return}if(!/^\d+$/.test(n)||truck(n)){$('ae').textContent=truck(n)?'That truck is already on the list.':'Enter the number only, such as 124.';$('ae').hidden=false;return}S.added.push({no:n,driver:$('drv').value.trim()});close();ch()}};
+// The first question on every sheet: which material
+let gate=true,gcon='';const PKEY=KEY+'-me';
+const pref=()=>{try{return JSON.parse(localStorage.getItem(PKEY))||{}}catch(e){return{}}};
+const gmat=()=>$('gm').value==='?'?$('gn').value.trim().toUpperCase():$('gm').value;
+function openGate(){const p=pref();gate=true;mode='live';gcon=RP.con()||p.con||'';$('gm').innerHTML=PICK+matOpts('','',gcon||RP.con()||'Rabotec')+OTHER;$('gn').value='';$('gk').value=RP.me()?.name||p.clerk||'';$('gu').value=p.units||'';$('gErr').hidden=true;$('toast').hidden=true}
+function drawGate(){
+  $('gOther').hidden=$('gm').value!=='?';$('gMore').hidden=!$('gm').value;$('gBack').hidden=S.demo||S.date!==ymd(Date.now());
+  $('gc').innerHTML=(RP.con()?[gcon=RP.con()]:CONS).map(x=>`<button class="chip" data-c="${x}" aria-pressed="${x===gcon}">${x}</button>`).join('');
+  const o=Object.entries(TODAY).filter(([k,x])=>k!==S.key&&x.con===gcon&&!x.ended).map(x=>x[1]);
+  $('gWho').textContent=o.length?`${o.map(x=>`${x.clerk||'Another clerk'} is on ${x.mat}`).join('. ')}. Your trips will add to the same ${gcon} count.`:'';
+}
+$('gm').onchange=drawGate;
+$('gGo').onclick=()=>{const m=gmat(),k=$('gk').value.trim(),e=!m?'Enter the material ID.':!gcon?'Choose your contractor.':!k?'Enter your name.':'';$('gErr').textContent=e;$('gErr').hidden=!e;if(e)return;
+  const u=$('gu').value.trim(),d=ymd(Date.now()),site=siteOf(m,$('gm').value==='?'?$('gs').value:'');try{localStorage.setItem(PKEY,JSON.stringify({con:gcon,clerk:k,units:u}))}catch(_){}
+  if(!S.demo&&S.date===d&&S.con===gcon&&S.clerk===k)Object.assign(S,{mat:m,site,units:u,ended:false});
+  else load(blank({con:gcon,site,mat:m,units:u,clerk:k,key:d+'_'+gcon+'_'+Math.random().toString(36).slice(2,8),date:d,...RP.start(gcon,roster(gcon))}));
+  gate=false;mode='live';last=null;$('find').value='';ch();show('tally')};
+$('gBack').onclick=()=>{gate=false;draw()};
+$('gEx').onclick=()=>{const go=()=>{load(example());gate=false;mode='ex';last=null;save();show('tally')};if(S.demo||S.date!==ymd(Date.now()))return go();open('<h2>Leave your sheet?</h2><p style="margin-top:8px">Its trips stay in the live totals, but this phone can no longer edit them.</p><div class="row" style="margin-top:18px"><button class="main" id="no">Stay</button><button id="yes">Open the example</button></div>');$('no').onclick=close;$('yes').onclick=()=>{close();go()}};
+$('newShift').onclick=()=>{openGate();draw();scrollTo(0,0)};
+$('haltEnd').onclick=()=>{const o=S.stops.find(x=>!x.b);o.b=now();ch();say('Stoppage ended',()=>o.b=null)};
+function editStop(i){const x=S.stops[i];open(`<h2>${esc(x.why)}</h2><label for="sa">Started</label><input id="sa" type="time" value="${hm(x.a)}"><label for="sb">Ended</label><input id="sb" type="time" value="${x.b?hm(x.b):''}"><label for="sn">Note</label><input id="sn" value="${esc(x.note||'')}"><p class="err" id="se" hidden>The end must be after the start.</p><div class="row" style="margin-top:16px"><button class="main" id="yes">Save</button><button id="del">Remove</button></div>`);
+  $('yes').onclick=()=>{const a=$('sa').value?at($('sa').value):x.a,b=$('sb').value?at($('sb').value):null;if(b&&b<a){$('se').hidden=false;return}Object.assign(x,{a,b,note:$('sn').value.trim()});close();ch()};$('del').onclick=()=>{S.stops.splice(i,1);close();ch()}}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.c){gcon=d.c;const m=$('gm').value;$('gm').innerHTML=PICK+matOpts('','',gcon)+OTHER;$('gm').value=m;if(!$('gm').value&&m){$('gm').value='?';$('gn').value=m}drawGate()}
+  else if(d.go)tap(d.go);else if(d.more)more(d.more);
+  else if(b.closest('nav'))show(d.v)
+  else if(d.sheet){const x=board().find(x=>x.con===d.sheet);if(x){open(`<h2>${esc(x.con)}, ${esc(x.site)}</h2><p class="mute" style="margin-top:6px">${x.L.length} trips. ${esc(x.units.join(', '))}</p><div class="row" style="margin-top:12px"><button data-exp="pdf" data-con="${esc(x.con)}">Print or save PDF</button><button data-exp="xls" data-con="${esc(x.con)}">Send Excel file</button></div>${sheets(x.con,x.L)}`);$('dlg').classList.add('wide')}}
+  else if(d.r){kind=d.r;draw()}
+  else if(d.why){const x={why:WHY[d.why],a:now(),b:null,note:''};S.stops.push(x);ch();if(x.why==='Other')editStop(S.stops.length-1)}
+  else if(d.stop)editStop(+d.stop)
+  else if(d.clr){S.sig[d.clr]=[];ch()}
+  else if(d.copy&&RP.native)RP.share($(d.copy).textContent);
+  else if(d.exp){const o=d.con?board().find(x=>x.con===d.con):team();if(o)RP.export(d.exp,o,d.con?(mode==='ex'?'2026-12-21':day):ymd(o.L[0]?.t||now()),{site:m=>siteOf(m),id:pid,stop:stopText,clerk:d.con?'':S.clerk,sig:d.con?[]:S.sig[0],sign:(d.con&&day!==today0?{}:SIGN)[o.con]?.now})}
+  else if(d.copy){const el=$(d.copy),pick=()=>{const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);say('Text selected. Copy it from your phone’s menu.')};try{navigator.clipboard.writeText(el.textContent).then(()=>say('Copied. Paste it in the WhatsApp group.'),pick)}catch(_){pick()}}
+});
+$('sort').onclick=()=>{due=!due;draw()};$('find').oninput=draw;
+for(const k of['active','remark','clerk'])$(k).oninput=()=>{S[k]=$(k).value;save();$('msgRep').textContent=repText()},$(k).onchange=queue;
+function sigs(){[0].forEach(i=>{const c=$('s'+i),w=c.clientWidth;if(!w)return;c.width=w*2;c.height=c.clientHeight*2;const g=c.getContext('2d');g.scale(2,2);g.lineWidth=2.2;g.lineCap=g.lineJoin='round';g.strokeStyle=getComputedStyle($('sheet').querySelector('.p')||c).color;S.sig[i].forEach(l=>{g.beginPath();l.forEach((p,j)=>g[j?'lineTo':'moveTo'](p[0]*w,p[1]));g.stroke()})})}
+[0].forEach(i=>{const c=$('s'+i);let l=null;const p=e=>[+(e.offsetX/c.clientWidth).toFixed(3),Math.round(e.offsetY)];
+  c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);l=[p(e)];S.sig[i].push(l)};c.onpointermove=e=>{if(l){l.push(p(e));sigs()}};c.onpointerup=c.onpointercancel=()=>{l=null;save()}});
+addEventListener('resize',sigs);
+function tick(){$('clock').textContent=gate&&view!=='live'?tm(Date.now()):view==='live'&&mode==='live'&&day!==ymd(Date.now())?'':tm(view==='live'?mnow():now());const o=S.stops.find(x=>!x.b);if(o)$('haltText').textContent=`${o.why}: stopped since ${tm(o.a)}, ${dur(now()-o.a)}`}
+
+// --- live link: one document per shift, written only by the phone that runs it
+const OKEY=KEY+'-out';
+let db=null,link='wait',OUT={},busy=false,MAP={},TODAY={},FIXES={},SIGN={},DF={},mode='live',chose=true,day=ymd(Date.now()),unsub=null,slow=0;
+try{OUT=JSON.parse(localStorage.getItem(OKEY))||{}}catch(e){}
+const keep=()=>{try{localStorage.setItem(OKEY,JSON.stringify(OUT))}catch(e){}};
+const docOf=()=>JSON.parse(JSON.stringify({con:S.con,site:S.site,mat:S.mat,units:S.units,clerk:S.clerk,date:S.date,ended:!!S.ended,ev:S.ev,added:S.added,stops:S.stops,log:S.log,trips:own().map(({id,no,driver,mat,t,ore})=>({id,no,driver,mat,t,ore:ore||false}))}));
+function queue(){if(S.demo||!S.key)return;RP.keep(S.key,docOf());RP.remember(S.con,team().every);const ks=Object.keys(OUT).sort();while(ks.length>30)delete OUT[ks.shift()];OUT[S.key]=docOf();keep();push()}
+async function push(){
+  if(!db||busy)return;busy=true;let again=0;
+  try{const held=new Set();for(let k;k=Object.keys(OUT).find(k=>!held.has(k));){const d=OUT[k];try{await db.doc('shifts/'+k).set(d)}catch(e){if(e?.code==='locked'){held.add(k);continue}throw e}if(OUT[k]===d)delete OUT[k];keep();link='ok'}}
+  catch(e){const c=e?.code;if(c==='invalid_argument')link='read';else if(c==='quota_exceeded')link='full';else if(['revoked','not_granted','capability_disabled','capability_removed'].includes(c))link='none';else{link='late';again=1}}
+  busy=false;status();if(again)setTimeout(push,6000);
+}
+function status(){
+  const lk=lock();$('exText').textContent=RP.clock()+(lk?`Signed off by ${lk.name} at ${tm(lk.at)}. Ask your supervisor to reopen the day to add trips.`:S.demo?'Example from Rabotec’s 21 Dec sheet.':link==='none'?'Saved on this phone only.':link==='read'?'Your access is view-only, so entries stay on this phone.':link==='full'?'Live storage is full. Entries stay on this phone.':Object.keys(OUT).length?'Saved on this phone. Waiting to send.':RP.test?'Test version: open the dashboard in another tab to see each trip arrive.':'Live: your supervisor and Asanko can see each entry.');RP.strip();
+}
+// Redraw for other phones' entries, but never under a finger
+let held=false,wait=false;const fresh=()=>{if(held)wait=true;else draw()};
+addEventListener('pointerdown',()=>held=true,true);for(const e of['pointerup','pointercancel'])addEventListener(e,()=>{held=false;if(wait){wait=false;setTimeout(draw,60)}},true);
+let subT=null;
+const listen=(d,got)=>db.watchDay(d,x=>{clearTimeout(slow);if(link!=='read'&&link!=='full')link='ok';got(x);fresh()});
+function subToday(){subT?.();TODAY={};if(!db)return;clearTimeout(slow);slow=setTimeout(()=>{if(link==='wait')link='late';fresh()},10000);subT=listen(today0,x=>{const m=TODAY=x.shifts;FIXES=x.fixes;SIGN=x.signs;if(Object.keys(OUT).length)push();if(!chose&&gate&&Object.keys(m).length)mode='live'})}
+function sub(d){day=d;unsub?.();unsub=null;MAP={};if(db&&d!==today0)unsub=listen(d,x=>{MAP=x.shifts;DF=x.fixes})}
+const NOON=+new Date(2026,11,21)+750*6e4,mnow=()=>mode==='ex'?(S.demo?now():NOON):Date.now();
+let EXB=null;
+function board(){
+  let a;if(mode==='ex'){EXB??=['Rabotec','BLOJ','AKL'].map(c=>({...example(1080,c),key:'ex'+c}));a=EXB.map(x=>x.con==='Rabotec'&&S.demo?{...S,key:'own',trips:own()}:{...x,trips:x.trips.filter(t=>t.t<=mnow())})}
+  else{const m={...RP.local(day),...(day===today0?TODAY:MAP)};if(!S.demo&&S.date===day)m[S.key]=docOf();a=Object.entries(m).map(([key,x])=>({...x,key})).filter(x=>PRE[x.con])}
+  return[...new Set(a.map(x=>x.con))].map(c=>crew(c,a.filter(x=>x.con===c),mode==='ex'?[]:(day===today0?FIXES:DF)[c]||[])).sort((p,q)=>q.L.length-p.L.length);
+}
+let as=null;const seer=()=>RP.con()||as||(RP.test&&!gate&&!S.demo?S.con:'');
+$('as').onchange=()=>{as=$('as').value;draw()};
+function drawLive(){
+  const who=seer(),B=board().filter(x=>!who||x.con===who),N=mnow(),today=mode==='ex'||day===ymd(Date.now()),all=B.flatMap(x=>x.L.map(t=>({...t,con:x.con}))).sort((a,b)=>b.t-a.t),mins=t=>Math.max(0,Math.floor((N-t)/6e4));
+  $('who').textContent=who||'All contractors';$('as').value=who;$('total').textContent=all.length;$('hsub').textContent=new Date(mode==='ex'?N:day+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+  $('mLive').setAttribute('aria-pressed',mode==='live');$('mEx').setAttribute('aria-pressed',mode==='ex');$('dayBox').hidden=mode!=='live';if(document.activeElement!==$('day'))$('day').value=day;
+  $('lNote').textContent=mode==='ex'?who?`Real ${who} sheet, stopped at 12:30 pm.`:'Real sheets from all three contractors, stopped at 12:30 pm.':link==='wait'?'Connecting…':link==='late'?'Can’t reach the live entries right now. This may be out of date.':link==='none'?'Showing the sheets kept on this phone.':B.length?'Updates by itself as clerks tap.':'';
+  const hr=t=>{const d=new Date(t);return d.getHours()+d.getMinutes()/60},z=all[0]?.t,lo=Math.min(6,...all.map(x=>Math.floor(hr(x.t)))),hi=Math.max(lo+4,Math.ceil(hr(today?N:z||N)+.01),z?Math.ceil(hr(z)+.01):0),X=t=>(hr(t)-lo)/(hi-lo)*1000;
+  $('lanes').innerHTML=B.map(x=>{const run=new Set(x.L.map(t=>t.no)),shop=x.trucks.filter(t=>t.shop).length,on=x.trucks.filter(t=>run.has(t.no)&&!t.shop).length;
+    const rows=x.ph.map(p=>{const P=(p.trips||[]).slice().sort(byT),l=P.at(-1),stop=(p.stops||[]).find(q=>!q.b),q=l?mins(l.t):0,here=matCount(P),
+      st=stop?`<span class="bad">Stopped: ${esc(stop.why)}, ${esc(dur(N-stop.a))}</span>`:p.ended?'Sheet ended':today&&l&&q>=20?`<span class="bad">No truck for ${esc(dur(N-l.t))}</span>`:l?`Last: <b>${esc(pid(x.con,l.no))}</b> at ${tm(l.t)}`:'No trips yet';
+      return `<div class="ph"><b>${esc(p.mat)}</b><span>${esc(p.clerk||'Clerk not named')}<br>${st}</span><span>${here.length>1?here.map(h=>esc(h.join(' '))).join('<br>'):P.length}</span></div>`}).join('');
+    return `<div class="lane"><div><h2>${esc(x.con)}</h2><p>${esc(x.site)}</p></div><div class="num n">${x.L.length}</div>
+    <svg viewBox="0 0 1000 44" preserveAspectRatio="none" role="img" aria-label="Each line is one departure">${x.stops.map(q=>`<rect x="${X(q.a)}" width="${Math.max(3,X(q.b||N)-X(q.a))}" y="0" height="44" fill="var(--stop)" opacity=".35"/>`).join('')}<path d="${x.L.map(t=>`M${X(t.t).toFixed(1)} 7V37`).join('')}" stroke="var(--pen)" stroke-width="1.4" vector-effect="non-scaling-stroke" fill="none"/></svg>
+    ${rows}<div class="k"><span class="mute">${on} truck${on===1?'':'s'} running${shop?`, ${shop} in workshop`:''}</span><button data-sheet="${esc(x.con)}">Tally sheets</button></div></div>`}).join('')||`<p style="padding:28px 0">${today?'No sheet is open yet. When a clerk opens one, it appears here.':'No sheets were recorded on this day.'}</p>`;
+  $('axis').innerHTML=B.length?[0,.25,.5,.75,1].map(f=>{const h=lo+(hi-lo)*f,H=Math.floor(h),m=Math.round((h-H)*60);return `<span>${H%12||12}${m?':'+String(m).padStart(2,'0'):''} ${H%24<12?'am':'pm'}</span>`}).join(''):'';
+  $('feed').innerHTML=all.slice(0,12).map(t=>`<div class="f"><b>${tm(t.t)}</b><span>${esc(pid(t.con,t.no))}<span class="mute">${esc(t.driver)}</span></span><span>${esc(t.mat)}</span></div>`).join('')||'<p class="mute">None yet.</p>';
+  const m=matCount(all).sort((a,b)=>b[1]-a[1]),M=Math.max(1,...m.map(x=>x[1]));$('mats').innerHTML=m.map(([k,n])=>`<div class="bar"><span>${esc(k)}</span><span><i style="width:${n/M*100}%"></i></span><b class="num">${n}</b></div>`).join('')||'<p class="mute">None yet.</p>';
+  const li=(c,t)=>`<div class="li"><div><b>${esc(c)}</b> ${esc(t)}</div></div>`;
+  $('lStops').innerHTML=B.flatMap(x=>[...x.stops.map(q=>li(x.con,stopText(q))),...x.L.filter(t=>t.ore).map(t=>li(x.con,`${pid(x.con,t.no)} broke down with ore${t.ore===true?'':' at '+t.ore}, not yet weighed`))]).join('')||'<p class="mute">None recorded.</p>';
+  $('lLog').innerHTML=B.flatMap(x=>x.log.map(q=>li(x.con,q))).reverse().join('')||'<p class="mute">None made.</p>';
+}
+const PATHS={tally:'tally',stops:'stoppages',report:'report',live:'live-totals'};
+function show(v,quiet){view=v;draw();scrollTo(0,0);if(!quiet)try{location.hash=PATHS[v]}catch(e){}}
+const fromHash=()=>location.hash==='#management'?'live':Object.keys(PATHS).find(k=>'#'+PATHS[k]===location.hash);
+addEventListener('hashchange',()=>{const v=fromHash();if(v&&v!==view)show(v,true)});
+$('mLive').onclick=()=>{mode='live';chose=true;draw()};$('mEx').onclick=()=>{mode='ex';chose=true;draw()};
+$('day').onchange=()=>{if($('day').value){sub($('day').value);draw()}};
+$('endShift').onclick=()=>{S.ended=!S.ended;const o=S.stops.find(x=>!x.b);if(S.ended&&o)o.b=now();ch()};
+addEventListener('online',push);
+let today0=ymd(Date.now());
+function beat(){tick();const d=ymd(Date.now());if(d!==today0){const f=day===today0;today0=d;subToday();if(f)sub(d);if(!S.demo){openGate();draw()}}if(view==='live'&&new Date().getSeconds()===0)drawLive()}
+const up=s=>{if(s.trucks){const R=roster(s.con),t=s.trips.at(-1)?.t||s.clock;s.added=s.trucks.filter(x=>!R.some(y=>y.no===x.no)).map(({no,driver})=>({no,driver}));s.ev=s.trucks.filter(x=>x.shop).map(x=>({no:x.no,shop:true,t}));delete s.trucks}return s};
+function boot(d){let s=d?.S;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(s&&!s.demo&&!s.key){s.date=ymd(s.trips[0]?.t||Date.now());s.key=s.date+'_'+s.con+'_'+Math.random().toString(36).slice(2,8)}
+  s=s?.trips?up(s):null;view=fromHash()||(PATHS[d?.view]?d.view:'tally');load(s||example());const mine=!S.demo&&S.date===ymd(Date.now());openGate();gate=mine?!!d?.gate:d?.gate??true;if(mine)mode='live';draw();setInterval(beat,1000);
+  window.claude?.hot?.snapshot?.(()=>{S.clock=now();return{S,view,gate}});
+  link='none';
+  window.RPUI={open,close,setup(){if(gate&&!$('gm').value)openGate();fresh()},say:t=>say(t),late(){if(link!=='none')link='late';fresh()},
+    attach(x){db=x;subT?.();subT=null;unsub?.();unsub=null;TODAY={};MAP={};link=x?'wait':'none';if(!RP.canTally())view='live';if(x){subToday();if(day!==today0)sub(day);if(!S.demo&&S.date===today0)queue();push()}if(gate)openGate();draw()},
+    back(){if($('dlg').open){close();return 1}if(view!=='tally'&&RP.canTally()){show('tally');return 1}return 0}};
+  if(RP.test)$('gEx').hidden=true;status();RP.begin()}
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>

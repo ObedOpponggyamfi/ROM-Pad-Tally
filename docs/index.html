@@ -37,6 +37,7 @@ main{padding-block:22px 80px}
 <header><div class="in"><div class="top"><div style="margin-right:auto"><h1 id="title">ROM pad dashboard</h1><p id="sub"></p></div><div class="who"><span id="who"></span><select id="as" aria-label="Viewing as" hidden></select><button data-acct="1" id="acct" hidden>Account</button></div><div class="num" id="total"></div></div><nav id="nav" aria-label="Pages"></nav></div></header>
 <main>
 <p id="note" class="mute" role="status" style="margin-bottom:14px"></p>
+<div id="testBar" class="row" hidden style="margin:-4px 0 20px"><button class="main" id="tClerk">Open the clerk’s screen</button><button id="tClear">Start the test again</button></div>
 <section id="gate" hidden style="max-width:520px"><h2>Haulage from Abore and Esaase, live</h2><p style="margin:12px 0 20px">Sign in with the user name your app admin gave you.</p><button class="main" data-acct="1" id="gBtn">Sign in</button></section>
 
 <style>
@@ -95,6 +96,23 @@ window.Android={share:t=>navigator.clipboard.writeText(t).then(()=>RPUI.say('Cop
   print(t,h){if(window.claude?.use)return RPUI.say('Printing works in the real dashboard, not in this preview.');document.getElementById('pf')?.remove();const f=document.createElement('iframe');f.id='pf';f.style.cssText='position:fixed;width:0;height:0;border:0';f.srcdoc=h;f.onload=()=>{f.contentWindow.focus();f.contentWindow.print()};document.body.append(f)}};
 </script>
 <script>
+window.RP_TEST=(()=>{try{return !localStorage.getItem('rompad-cfg')&&!location.hash.startsWith('#c=')}catch(e){return true}})();
+if(window.RP_TEST){// Test mode only: made-up trucks, drivers and trips. No real names or figures.
+window.NAMES=(()=>{
+const list=(from,pre)=>({list:[...Array(12).keys()].map(i=>`${from+i} ${pre} Driver ${i+1}`).join('|')});
+const C={Rabotec:list(101,'Sample'),BLOJ:list(1101,'Sample'),AKL:list(2101,'Sample')};
+const EX={Rabotec:'6:10 7:20',BLOJ:'6:05 7:12',AKL:'6:02 8:10'},EXI={Rabotec:['Abore','AB6','EX 1','Sample clerk'],BLOJ:['Abore','AB6','EX 2','Sample clerk'],AKL:['Esaase','EMLG10A','EX 3','Sample clerk']};
+return{C,EX,EXI}})();
+window.SAMPLE=(con,date,until)=>{
+  let n=[...(con+date)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);const rnd=()=>(n=(n*1664525+1013904223)>>>0)/4294967296;
+  const [site,mat,units,clerk]=NAMES.EXI[con],T=NAMES.C[con].list.split('|').map(x=>{const i=x.indexOf(' ');return{no:x.slice(0,i),driver:x.slice(i+1)}}),D=+new Date(date+'T00:00'),min=6e4,gap={Rabotec:78,BLOJ:68,AKL:122}[con];
+  const s0=D+(690+Math.floor(rnd()*60))*min,s1=s0+(20+Math.floor(rnd()*30))*min,why=['Blasting','Queue at Obotan ROM pad','Dust'][Math.floor(rnd()*3)],trips=[];
+  T.forEach((t,i)=>{for(let x=D+(362+i*4+rnd()*4)*min;x<D+1035*min;x+=(gap+rnd()*26-10)*min)if(x<s0||x>s1)trips.push({no:t.no,driver:t.driver,mat,t:Math.round(x/min)*min,ore:false})});
+  trips.sort((a,b)=>a.t-b.t).forEach((x,i)=>x.id=i+1);
+  return{con,site,mat,units,clerk,date,ended:until>=D+1050*min,ev:[],added:[],log:[],stops:s0<=until?[{why,note:'',a:s0,b:s1<=until?s1:null}]:[],trips:trips.filter(x=>x.t<=until)}};
+}
+</script>
+<script>
 // What both the clerk app and the web dashboard need to know about a tally
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const CONS=['Rabotec','BLOJ','AKL'],PRE={Rabotec:'TT',BLOJ:'BJ-TT',AKL:'AK-TT'};
@@ -141,7 +159,7 @@ const $=i=>document.getElementById(i),A=window.Android,UI=()=>window.RPUI;
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 const ROLE={admin:'App admin',asanko:'Asanko management',geology:'Asanko geology',supervisor:'supervisor',clerk:'tally clerk',off:'Access removed'};
 const ID='https://identitytoolkit.googleapis.com/v1/accounts:',TK='https://securetoken.googleapis.com/v1/token?key=';
-let cfg=get('rp-cfg',null),me=get('rp-me',null),tok='',exp=0,skew=0;
+const TEST=!!window.RP_TEST;let cfg=get('rompad-cfg',null),me=get('rompad-me',null),tok='',exp=0,skew=0;
 const all=()=>!!me&&['admin','asanko','geology'].includes(me.role),con=()=>me&&!all()?me.con||'':'',canTally=()=>!me||['admin','supervisor','clerk'].includes(me.role);
 const fail=(code,m)=>Object.assign(new Error(m||code),{code});
 // ---------- logins
@@ -155,8 +173,27 @@ async function token(force){
   if(!me)throw fail('revoked');if(!force&&tok&&Date.now()<exp)return tok;
   let r,j;try{r=await fetch(TK+encodeURIComponent(cfg.key),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(me.refresh)});j=await r.json()}catch(e){throw fail('unavailable')}
   if(!r.ok){if(r.status>=500)throw fail('unavailable');out('Your sign-in has ended. Sign in again.');throw fail('revoked')}
-  tok=j.id_token;exp=Date.now()+(+j.expires_in-120)*1000;me.refresh=j.refresh_token;put('rp-me',me);return tok}
+  tok=j.id_token;exp=Date.now()+(+j.expires_in-120)*1000;me.refresh=j.refresh_token;put('rompad-me',me);return tok}
+// ---------- test mode: the same database calls, kept in this browser so two tabs can work together
+const TDB='rompad-test-db',ears=new Set(),tat=(o,p)=>p.split('/').filter(Boolean).reduce((a,k)=>a?.[k],o)??null,stamp=v=>v&&typeof v==='object'?v['.sv']?Date.now():Array.isArray(v)?v.map(stamp):Object.fromEntries(Object.entries(v).filter(x=>x[1]!=null).map(([k,x])=>[k,stamp(x)])):v;
+async function tapi(method,path,body){
+  let o=get(TDB,{});if(method==='GET')return tat(o,path);
+  const m=path.match(/^days\/(\w+)\/([\d-]+)\/(sheets|fixes)/);if(m&&tat(o,`days/${m[1]}/${m[2]}/sign/now`)?.on)throw fail('invalid_argument');
+  if(method==='PUT')o=setAt(o,path,body===null?null:stamp(body));else for(const k in body)o=setAt(o,path+'/'+k,body[k]===null?null:stamp(body[k]));
+  if(!put(TDB,o))throw fail('quota_exceeded','This browser has no space left for test data.');setTimeout(()=>ears.forEach(f=>f()),0);return tat(o,path)}
+function tstream(path,on){let was;const f=()=>{const v=tat(get(TDB,{}),path)||{},j=JSON.stringify(v);if(j!==was){was=j;on(v)}},s={stop(){ears.delete(f);streams.delete(s)},kick:f};ears.add(f);streams.add(s);setTimeout(()=>ears.has(f)&&f(),0);return s}
+if(TEST)addEventListener('storage',e=>{if(e.key!==TDB)return;if(e.newValue===null)location.reload();else ears.forEach(f=>f())});
+function sampleDays(){ // past week once, today up to the present minute
+  const now=Date.now();let o=get(TDB,null)||{};const before=JSON.stringify(o);
+  if(!o.setup){const M={};Object.entries(MATS).forEach(([site,a])=>a.forEach(m=>M[m]={site,open:Object.fromEntries(Object.entries({Rabotec:['AB6','AB7'],BLOJ:['AB6','AB7'],AKL:['ES8A','EMLG10A']}).filter(x=>x[1].includes(m)).map(x=>[x[0],true]))}));o.setup={materials:M,trucks:Object.fromEntries(CONS.map(c=>[c,Object.fromEntries(roster(c).map(t=>['n'+t.no,{driver:t.driver,at:1}]))]))}}
+  for(let i=0;i<7;i++){const d=ymd(now-i*864e5);CONS.forEach(c=>{const p=`days/${c}/${d}`,key=d+'_'+c+'_sample';if(i&&tat(o,p+'/sheets/'+key)||tat(o,p+'/sign/now')?.on)return;
+    const x=SAMPLE(c,d,now);if(!x.trips.length)return;const{trips,...m}=x;o=setAt(o,p+'/sheets/'+key,{...m,at:now,trips:Object.fromEntries(trips.map(t=>['t'+t.id,t]))});
+    if(i>1)o=setAt(o,p+'/sign/now',{on:true,uid:'sample',name:'Sample supervisor',at:+new Date(d+'T17:45'),total:trips.length})})}
+  if(JSON.stringify(o)!==before){put(TDB,o);ears.forEach(f=>f())}}
+function testAs(role,c){me={uid:'test-'+role+(c||''),name:role==='clerk'?'':'Test '+(c?c+' ':'')+ROLE[role],role,con:c||''};UI().attach(link());setup0()}
+function testClear(){Object.keys(localStorage).filter(k=>k===TDB||/^rompad-(set|roster-(Rabotec|BLOJ|AKL)|doc-\d{4}-\d\d-\d\d_(Rabotec|BLOJ|AKL)_\w+)$/.test(k)||/^rompad-tally-1(-out|-me)?$/.test(k)).forEach(k=>localStorage.removeItem(k));location.reload()}
 async function api(method,path,body,again){
+  if(TEST)return tapi(method,path,body);
   const t=await token(again);let r;try{r=await fetch(`${cfg.url}/${path}.json?auth=${t}`,{method,body:body===undefined?undefined:JSON.stringify(body)})}catch(e){throw fail('unavailable')}
   if(r.status===401||r.status===403){if(!again)return api(method,path,body,true);throw fail('invalid_argument','You do not have access to that.')}
   if(!r.ok)throw fail('unavailable');return r.json()}
@@ -164,12 +201,12 @@ function use(j){tok=j.idToken;exp=Date.now()+(+j.expiresIn-120)*1000;me={uid:j.l
 async function profile(){
   const p=await api('GET','users/'+me.uid);const was=me.role+me.con;
   if(!p||p.role==='off'){out(p?'Your access has been removed. Ask the app admin.':'This account has no role yet. Ask the app admin to add you.');throw fail('revoked')}
-  Object.assign(me,{name:p.name,role:p.role,con:p.con||''});put('rp-me',me);if(was!==me.role+me.con)UI().attach(link());setup0();if(me.role==='admin'&&window.NAMES)seed()}
-async function signIn(u,p){use(await idp('signInWithPassword',{email:mail(u),password:p}));try{await profile()}catch(e){me=null;tok='';throw e.code==='revoked'?fail('auth','This account has no access. Ask the app admin.'):e}put('rp-me',me);UI().attach(link());setup0()}
+  Object.assign(me,{name:p.name,role:p.role,con:p.con||''});put('rompad-me',me);if(was!==me.role+me.con)UI().attach(link());setup0();if(me.role==='admin'&&window.NAMES)seed()}
+async function signIn(u,p){use(await idp('signInWithPassword',{email:mail(u),password:p}));try{await profile()}catch(e){me=null;tok='';throw e.code==='revoked'?fail('auth','This account has no access. Ask the app admin.'):e}put('rompad-me',me);UI().attach(link());setup0()}
 async function first(name,u,p){let j;try{j=await idp('signUp',{email:mail(u),password:p})}catch(e){if(!/taken/.test(e.message))throw e;j=await idp('signInWithPassword',{email:mail(u),password:p})}
   use(j);const user={name,role:'admin',user:u.trim().toLowerCase()};try{await api('PUT','users/'+me.uid,user)}catch(e){me=null;tok='';throw e.code==='invalid_argument'?fail('auth','This database already has an admin, or its rules are not in place yet.'):e}
-  Object.assign(me,{name,role:'admin',con:''});put('rp-me',me);await seed();UI().attach(link());setup0()}
-function out(msg){me=null;tok='';localStorage.removeItem('rp-me');streams.forEach(s=>s.stop());streams.clear();UI().attach(null);if(msg)UI().say(msg)}
+  Object.assign(me,{name,role:'admin',con:''});put('rompad-me',me);await seed();UI().attach(link());setup0()}
+function out(msg){me=null;tok='';localStorage.removeItem('rompad-me');streams.forEach(s=>s.stop());streams.clear();UI().attach(null);if(msg)UI().say(msg)}
 // ---------- live link: users/<uid>, days/<contractor>/<date>/{sheets,fixes,sign}, setup/{materials,trucks}
 const streams=new Set(),sent={},sentAt={};
 const flat=d=>{const{trips,...m}=d,t={};(trips||[]).forEach(x=>t['t'+x.id]=x);return{m:{...m,by:me.uid},t}};
@@ -185,6 +222,7 @@ async function send(key,d){
   sent[key]=n}
 function setAt(root,path,v){const s=path.split('/').filter(Boolean);if(!s.length)return v||{};let o=root;s.slice(0,-1).forEach(k=>o=(o[k]??={}));if(v===null)delete o[s.at(-1)];else o[s.at(-1)]=v;return root}
 function stream(path,on){
+  if(TEST)return tstream(path,on);
   let es=null,dead=false,tree={},tries=0,timer=0,beat=0;
   const s={stop(){dead=true;es?.close();clearTimeout(timer);clearInterval(beat);streams.delete(s)}};streams.add(s);let heard=Date.now();
   const again=()=>{es?.close();es=null;if(dead)return;clearTimeout(timer);const d=[1,3,6,10][Math.min(tries++,3)]*1000;if(tries>1)UI().late();
@@ -198,43 +236,43 @@ function stream(path,on){
     es.addEventListener('cancel',again);es.addEventListener('auth_revoked',()=>{exp=0;again()});es.onerror=again};
   beat=setInterval(()=>{if(es&&Date.now()-heard>80000)again()},10000);
   s.kick=()=>{if(!es){tries=0;clearTimeout(timer);open()}};open();return s}
-addEventListener('online',()=>{streams.forEach(s=>s.kick());if(me)profile().catch(()=>{})});
+addEventListener('online',()=>{streams.forEach(s=>s.kick());if(me&&!TEST)profile().catch(()=>{})});
 // Everything about one day that this person may see: sheets, supervisor corrections and sign-offs.
 // Today is a live feed per contractor (browsers allow few open feeds); other days are read again every 20 seconds.
 function poll(path,on){let dead=false,timer=0;const s={stop(){dead=true;clearTimeout(timer);streams.delete(s)},kick(){clearTimeout(timer);go()}};streams.add(s);
   const go=async()=>{if(dead)return;try{const t=await api('GET',path)||{};if(!dead)on(t)}catch(e){if(e.code==='revoked')return s.stop()}timer=setTimeout(go,20000)};go();return s}
 function watchDay(date,next){
-  const cs=con()?[con()]:CONS,G={},live=date===ymd(Date.now());
+  const cs=con()?[con()]:CONS,G={},live=TEST||date===ymd(Date.now());
   const ss=cs.map(c=>(live?stream:poll)(`days/${c}/${date}`,t=>{G[c]=t;signed[c+date]=t.sign?.now?.on===true;
     for(const i in t.sheets)if(sentAt[i]&&t.sheets[i].at){skew=sentAt[i]-t.sheets[i].at;delete sentAt[i]}
     if(Object.keys(G).length<cs.length)return;next(unpack(G))}));
   const stop=()=>ss.forEach(s=>s.stop());stop.again=()=>ss.forEach(s=>s.kick());return stop}
 function unpack(G){const x={shifts:{},fixes:{},signs:{}};for(const c in G){for(const id in G[c].sheets)x.shifts[id]={...G[c].sheets[id],trips:Object.values(G[c].sheets[id].trips||{})};x.fixes[c]=Object.entries(G[c].fixes||{}).map(([id,f])=>({...f,id}));x.signs[c]=G[c].sign||{}}return x}
-const link=()=>!me||!cfg?null:{doc:p=>({set:d=>send(p.split('/')[1],d)}),watchDay};
+const link=()=>!me||!cfg&&!TEST?null:{doc:p=>({set:d=>send(p.split('/')[1],d)}),watchDay};
 const uid4=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const fix=(c,date,f)=>api('PUT',`days/${c}/${date}/fixes/${uid4()}`,{...f,uid:me.uid,name:me.name,at:{'.sv':'timestamp'}});
 const sign=(c,date,on,x)=>{const v={on,uid:me.uid,name:me.name,at:{'.sv':'timestamp'},...x};return api('PATCH',`days/${c}/${date}/sign`,{now:v,['log/'+uid4()]:v})};
-const range=async(c,a,b)=>{const t=await token();let r;try{r=await fetch(`${cfg.url}/days/${c}.json?orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent('"'+a+'"')}&endAt=${encodeURIComponent('"'+b+'"')}&auth=${t}`)}catch(e){throw fail('unavailable')}if(!r.ok)throw fail('unavailable');const o=await r.json()||{};return Object.fromEntries(Object.entries(o).map(([d,v])=>[d,unpack({[c]:v})]))};
+const range=async(c,a,b)=>{if(TEST)return Object.fromEntries(Object.entries(tat(get(TDB,{}),'days/'+c)||{}).filter(([d])=>d>=a&&d<=b).map(([d,v])=>[d,unpack({[c]:v})]));const t=await token();let r;try{r=await fetch(`${cfg.url}/days/${c}.json?orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent('"'+a+'"')}&endAt=${encodeURIComponent('"'+b+'"')}&auth=${t}`)}catch(e){throw fail('unavailable')}if(!r.ok)throw fail('unavailable');const o=await r.json()||{};return Object.fromEntries(Object.entries(o).map(([d,v])=>[d,unpack({[c]:v})]))};
 // ---------- setup the dashboard manages: materials open to each contractor, trucks and drivers
-let SET=get('rp-set',{materials:{},trucks:{}});
+let SET=get('rompad-set',{materials:{},trucks:{}});
 let mats0=null;
-function setup0(){if(!me)return;mats0?.stop();const on=()=>{put('rp-set',SET);UI().setup?.()};
+function setup0(){if(!me)return;mats0?.stop();const on=()=>{put('rompad-set',SET);UI().setup?.()};
   mats0=stream('setup/materials',t=>{SET.materials=JSON.parse(JSON.stringify(t));on()});
   Promise.all((con()?[con()]:CONS).map(async c=>{const t=await api('GET','setup/trucks/'+c)||{};SET.trucks[c]=Object.fromEntries(Object.entries(t).map(([k,v])=>[k.replace(/^n/,''),v]))})).then(on,()=>{})}
 async function seed(){const M={};Object.entries(MATS).forEach(([site,a])=>a.forEach(m=>M[m]={site,open:{Rabotec:true,BLOJ:true,AKL:true}}));
   try{if(!await api('GET','setup/materials'))await api('PUT','setup/materials',M);
     for(const c of CONS)if(!await api('GET','setup/trucks/'+c)){const T={};[...roster(c),...EXTRA[c].map(no=>({no,driver:''}))].forEach(t=>T['n'+t.no]={driver:t.driver,at:1});if(window.NAMES)await api('PUT','setup/trucks/'+c,T)}}catch(e){}}
-const saveMat=(m,v)=>api('PUT','setup/materials/'+encodeURIComponent(m),v),saveTruck=async(c,no,v)=>{const x=await api('PUT',`setup/trucks/${c}/n${no}`,{...v,at:{'.sv':'timestamp'}});(SET.trucks[c]??={})[no]={...v,at:x?.at>1?x.at:Date.now()};put('rp-set',SET);UI().setup?.()};
+const saveMat=(m,v)=>api('PUT','setup/materials/'+encodeURIComponent(m),v),saveTruck=async(c,no,v)=>{const x=await api('PUT',`setup/trucks/${c}/n${no}`,{...v,at:{'.sv':'timestamp'}});(SET.trucks[c]??={})[no]={...v,at:x?.at>1?x.at:Date.now()};put('rompad-set',SET);UI().setup?.()};
 function matsFor(c){const E=Object.entries(SET.materials);if(!E.length)return MATS;const o={};E.filter(([,v])=>v.open?.[c]).sort((a,b)=>a[0].localeCompare(b[0],'en',{numeric:true})).forEach(([m,v])=>(o[v.site||'Abore']??=[]).push(m));return o}
 // ---------- this phone's own record
-const DOC='rp-doc-';
+const DOC='rompad-doc-';
 function keep(key,d){put(DOC+key,d)}
 function local(day){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(DOC+day))o[k.slice(DOC.length)]=get(k,{})}return o}
-function prune(){const old=new Date(Date.now()-45*864e5),d=old.getFullYear()+'-'+String(old.getMonth()+1).padStart(2,'0')+'-'+String(old.getDate()).padStart(2,'0');Object.keys(localStorage).filter(k=>k.startsWith(DOC)&&k.slice(DOC.length,DOC.length+10)<d).forEach(k=>localStorage.removeItem(k))}
+function prune(){const old=new Date(Date.now()-45*864e5),d=old.getFullYear()+'-'+String(old.getMonth()+1).padStart(2,'0')+'-'+String(old.getDate()).padStart(2,'0');Object.keys(localStorage).filter(k=>/^\d{4}-\d\d-\d\d_(Rabotec|BLOJ|AKL)_/.test(k.slice(DOC.length))&&k.startsWith(DOC)&&k.slice(DOC.length,DOC.length+10)<d).forEach(k=>localStorage.removeItem(k))}
 const EXTRA={Rabotec:['80','101','108','124'],BLOJ:['1012','1083','1107','6075','6090'],AKL:['2061','2110']};
-function remember(c,T){const was=get('rp-roster-'+c,[]);put('rp-roster-'+c,T.map(({no,driver,gone})=>({no,driver,gone:!!gone,at:was.find(x=>x.no===no)?.at||0})))}
-function start(c,R){const K=get('rp-roster-'+c,null)||[...R,...EXTRA[c].map(no=>({no,driver:''}))],t=new Date().setHours(0,0,0,0);
-  Object.entries(SET.trucks[c]||{}).forEach(([no,s])=>{let k=K.find(x=>x.no===no);if(!k)K.push({no,driver:s.driver||'',at:s.at,gone:!!s.off});else if((s.at||0)>(k.at||0)){if(s.at>1)k.driver=s.driver||'';k.at=s.at;k.gone=!!s.off}});put('rp-roster-'+c,K);
+function remember(c,T){const was=get('rompad-roster-'+c,[]);put('rompad-roster-'+c,T.map(({no,driver,gone})=>({no,driver,gone:!!gone,at:was.find(x=>x.no===no)?.at||0})))}
+function start(c,R){const K=get('rompad-roster-'+c,null)||[...R,...EXTRA[c].map(no=>({no,driver:''}))],t=new Date().setHours(0,0,0,0);
+  Object.entries(SET.trucks[c]||{}).forEach(([no,s])=>{let k=K.find(x=>x.no===no);if(!k)K.push({no,driver:s.driver||'',at:s.at,gone:!!s.off});else if((s.at||0)>(k.at||0)){if(s.at>1)k.driver=s.driver||'';k.at=s.at;k.gone=!!s.off}});put('rompad-roster-'+c,K);
   return{added:K.filter(x=>!R.some(y=>y.no===x.no)).map(({no,driver})=>({no,driver:driver||''})),ev:K.flatMap(x=>{const b=R.find(y=>y.no===x.no),e=[];if(b&&b.driver!==x.driver)e.push({no:x.no,t,driver:x.driver||''});if(x.gone)e.push({no:x.no,t,gone:true});return e})}}
 // ---------- screens
 const field=(i,l,x='')=>`<label for="${i}">${l}</label><input id="${i}" ${x}>`,go=(i,l)=>`<p class="err" id="aErr" hidden></p><button class="main" id="${i}" style="margin-top:18px;width:100%">${l}</button>`;
@@ -247,15 +285,15 @@ function account(){
   $('aO').onclick=()=>{UI().close();out()}}
 function connect(){
   UI().open(`<h2>Connect this phone</h2><p style="margin-top:8px">Paste the connection code from your app admin.</p><label for="cc">Connection code</label><textarea id="cc" rows="3"></textarea>${go('aG','Connect')}<button id="aS" style="margin-top:10px;width:100%">I am setting this up for the first time</button>`);
-  $('aG').onclick=busy('aG',async()=>{let v;try{v=atob($('cc').value.trim().split(/\s+|#c=/).pop()).split('|')}catch(e){}if(v?.length!==2)throw fail('x','That code is not complete. Copy the whole code and try again.');cfg=clean(...v);put('rp-cfg',cfg);login()});
+  $('aG').onclick=busy('aG',async()=>{let v;try{v=atob($('cc').value.trim().split(/\s+|#c=/).pop()).split('|')}catch(e){}if(v?.length!==2)throw fail('x','That code is not complete. Copy the whole code and try again.');cfg=clean(...v);put('rompad-cfg',cfg);login()});
   $('aS').onclick=setup}
 function setup(){
   UI().open(`<h2>Set up the live database</h2><ol style="padding-left:20px;margin:12px 0"><li>On a computer, open console.firebase.google.com and create a project.</li><li>Under Realtime Database, create a database in locked mode.</li><li>Open its Rules tab, replace everything with the rules below, and publish.</li><li>Under Authentication, switch on Email/Password.</li><li>Copy the database link, and the Web API key from Project settings.</li></ol><button id="aR">${window.WEB?'Copy the rules':'Send me the rules'}</button>${field('su','Database link','inputmode="url" placeholder="https://…firebaseio.com"')}${field('sk','Web API key','autocomplete="off"')}<h2 style="margin-top:22px;font-size:22px">First admin account</h2>${field('sn','Your name')}${field('sm','User name','autocapitalize="none"')}${field('sp','Password','type="password"')}${go('aG','Create admin and connect')}`);
   $('aR').onclick=async()=>share(window.RULES||await(await fetch('rules.json')).text());
-  $('aG').onclick=busy('aG',async()=>{const c=clean($('su').value,$('sk').value),n=$('sn').value.trim();if(!n||!$('sm').value.trim())throw fail('x','Enter your name and a user name.');cfg=c;try{await first(n,$('sm').value,$('sp').value)}catch(e){cfg=null;throw e}put('rp-cfg',cfg);UI().say('Connected. Add your people next.');people()})}
+  $('aG').onclick=busy('aG',async()=>{const c=clean($('su').value,$('sk').value),n=$('sn').value.trim();if(!n||!$('sm').value.trim())throw fail('x','Enter your name and a user name.');cfg=c;try{await first(n,$('sm').value,$('sp').value)}catch(e){cfg=null;throw e}put('rompad-cfg',cfg);UI().say('Connected. Add your people next.');people()})}
 function login(){
   UI().open(`<h2>Sign in</h2>${field('lu','User name','autocapitalize="none" autocomplete="username"')}${field('lp','Password','type="password" autocomplete="current-password"')}${go('aG','Sign in')}<button id="aX" style="margin-top:10px;width:100%">Use a different connection code</button>`);
-  $('aG').onclick=busy('aG',async()=>{await signIn($('lu').value,$('lp').value);UI().close();UI().say('Signed in as '+me.name)});$('aX').onclick=()=>{cfg=null;localStorage.removeItem('rp-cfg');connect()}}
+  $('aG').onclick=busy('aG',async()=>{await signIn($('lu').value,$('lp').value);UI().close();UI().say('Signed in as '+me.name)});$('aX').onclick=()=>{cfg=null;localStorage.removeItem('rompad-cfg');connect()}}
 async function people(){
   UI().open('<h2>People and access</h2><p style="margin-top:10px">Loading…</p>');let U;try{U=await api('GET','users')||{}}catch(e){return UI().open('<h2>People and access</h2><p class="err">Could not load. Check the internet and try again.</p>')}
   const roles=r=>[['clerk','Tally clerk'],['supervisor','Contractor supervisor'],['asanko','Asanko management'],['geology','Asanko geology (releases stockpiles)'],['admin','App admin'],...(r?[['off','No access']]:[])].map(([v,l])=>`<option value="${v}"${v===r?' selected':''}>${l}</option>`).join(''),cons=c=>CONS.map(x=>`<option${x===c?' selected':''}>${x}</option>`).join('');
@@ -298,13 +336,14 @@ function book(k,day,h){
   {name:'Corrections',w:[110],rows:[['Correction'],...k.log.map(x=>[x])]}])}
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
 function exp_(kind,k,day,h){const name=`${k.con} tally ${day}`;if(kind==='pdf'){const x=pdfHtml(k,day,h);A?A.print(name,x):(window.__pdf=x)}else{const u=book(k,day,h);A?A.file(name+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',b64(u)):(window.__xlsx=b64(u))}}
-function strip(){const e=$('acct');if(!e)return;e.innerHTML=me?`<span>${esc(me.name)}, ${esc((me.con?me.con+' ':'')+ROLE[me.role])}</span><button data-acct="1">Account</button>`:`<span>${cfg?'Not signed in. This phone keeps its own record.':'Not connected. This phone keeps its own record.'}</span><button data-acct="1">${cfg?'Sign in':'Connect'}</button>`;
+function strip(){const e=$('acct');if(!e)return;if(TEST){e.innerHTML='<span>Test version. Trips stay in this browser.</span><a href="index.html#live" target="_blank">Open the dashboard</a>';document.body.dataset.role='own';return}e.innerHTML=me?`<span>${esc(me.name)}, ${esc((me.con?me.con+' ':'')+ROLE[me.role])}</span><button data-acct="1">Account</button>`:`<span>${cfg?'Not signed in. This phone keeps its own record.':'Not connected. This phone keeps its own record.'}</span><button data-acct="1">${cfg?'Sign in':'Connect'}</button>`;
   document.body.dataset.role=me?(all()?(canTally()?'admin':'viewer'):'own'):'none'}
 document.addEventListener('click',e=>{if(e.target.closest('[data-acct]'))account()});
 prune();
-return{con,all,canTally,watchDay,fix,sign,range,matsFor,set:()=>SET,saveMat,saveTruck,people,xlsx,b64,pdfHtml,book,code:()=>cfg&&code(),connected:()=>!!cfg,useCode(v){try{const p=atob(v).split('|');cfg=clean(...p);put('rp-cfg',cfg);return true}catch(e){return false}},signOut:()=>out(),me:()=>me,link,keep,local,remember,start,share,strip,account,export:exp_,native:!!A,buzz:()=>A?.buzz(),
+return{con,all,canTally,watchDay,fix,sign,range,matsFor,set:()=>SET,saveMat,saveTruck,people,xlsx,b64,pdfHtml,book,code:()=>cfg&&code(),connected:()=>!!cfg,useCode(v){try{const p=atob(v).split('|');cfg=clean(...p);put('rompad-cfg',cfg);return true}catch(e){return false}},signOut:()=>out(),me:()=>me,link,keep,local,remember,start,share,strip,account,export:exp_,native:!!A,buzz:()=>A?.buzz(),
   clock:()=>Math.abs(skew)>120000?`This phone’s clock is ${Math.round(Math.abs(skew)/6e4)} min ${skew>0?'fast':'slow'}. Set it to automatic. `:'',
-  begin(){if(me){UI().attach(link());profile().catch(()=>{})}},_t:{mail,setAt}}
+  test:TEST,testAs,testClear,sampleDays,
+  begin(){if(TEST){sampleDays();return testAs(...(window.RP_TESTAS||['asanko']))}if(me){UI().attach(link());profile().catch(()=>{})}},_t:{mail,setAt}}
 })();
 
 </script>
@@ -312,7 +351,7 @@ return{con,all,canTally,watchDay,fix,sign,range,matsFor,set:()=>SET,saveMat,save
 {
 const $=i=>document.getElementById(i),NM=window.NAMES,LS=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){}};
 const COL={Rabotec:'var(--c1)',BLOJ:'var(--c2)',AKL:'var(--c3)'},ROLES={asanko:['Asanko management',''],geology:['Asanko geology',''],'supervisor-Rabotec':['Rabotec supervisor','Rabotec'],'supervisor-BLOJ':['BLOJ supervisor','BLOJ'],'supervisor-AKL':['AKL supervisor','AKL'],admin:['App admin','']};
-let demo=!!NM&&!RP.connected(),as='asanko',page='live',conF='',tcon='',day='',today=ymd(Date.now()),A=null,B=null,stopA=null,stopB=null,link='wait',R=null,rq=0,tt=0;
+let demo=!!NM&&!RP.connected()&&!RP.test,as='asanko',page='live',conF='',tcon='',day='',today=ymd(Date.now()),A=null,B=null,stopA=null,stopB=null,link='wait',R=null,rq=0,tt=0;
 const DDAY='2026-12-21',D0=+new Date(2026,11,21),DM={fixes:{Rabotec:[],BLOJ:[],AKL:[]},signs:{Rabotec:{},BLOJ:{},AKL:{}}},t0=Date.now();
 const now=()=>demo?D0+750*6e4+(Date.now()-t0):Date.now();
 const role=()=>demo?as.split('-')[0]:RP.me()?.role||'',mine=()=>demo?ROLES[as][1]:RP.con(),sup=c=>role()==='supervisor'&&mine()===c;
@@ -335,10 +374,10 @@ function draw(){
   if(!PAGES().some(p=>p[0]===page))page='live';
   $('nav').innerHTML=off?'':PAGES().map(([k,l])=>`<button data-p="${k}"${k===page?' aria-current="page"':''}>${l}</button>`).join('');
   for(const p of['live','sheets','reports','setup'])$(p).hidden=off||p!==page;
-  $('as').hidden=!demo;$('acct').hidden=demo||off;$('who').textContent=demo?'Viewing as':off?'':RP.me().name+', '+(RP.me().con?RP.me().con+' supervisor':{admin:'app admin',asanko:'Asanko management',geology:'Asanko geology',clerk:'tally clerk'}[role()]);
+  $('as').hidden=!demo&&!RP.test;$('testBar').hidden=!RP.test;$('acct').hidden=demo||off||RP.test;$('who').textContent=demo||RP.test?'Viewing as':off?'':RP.me().name+', '+(RP.me().con?RP.me().con+' supervisor':{admin:'app admin',asanko:'Asanko management',geology:'Asanko geology',clerk:'tally clerk'}[role()]);
   $('total').textContent='';$('sub').textContent='';
   if(off){$('note').textContent='';return}
-  $('note').textContent=demo?'Example with real figures from the 15 to 21 December sheets. Nothing you change here is saved.':link==='late'?'Can’t reach the live entries right now. This may be out of date.':link==='wait'?'Connecting…':'';
+  $('note').textContent=RP.test?'Test version with made-up trips. Everything stays in this browser.':demo?'Example with real figures from the 15 to 21 December sheets. Nothing you change here is saved.':link==='late'?'Can’t reach the live entries right now. This may be out of date.':link==='wait'?'Connecting…':'';
   ({live:drawLive,sheets:drawSheets,reports:drawReports,setup:drawSetup})[page]()}
 function drawLive(){
   const K=crews(demo?exDay(750):A),N=now(),all=K.flatMap(k=>k.L.map(x=>({...x,con:k.con}))).sort((a,b)=>b.t-a.t);
@@ -411,7 +450,7 @@ $('rxls').onclick=()=>{if(!R?.rows.length)return;const D=d=>{const[y,m,k]=d.spli
   Android.file(`ROM pad trips ${R.a} to ${R.b}.xlsx`,'',RP.b64(RP.xlsx([{name:'Daily totals',w:[12,13,10,12,10,12],rows:[['Date','Contractor','Site','Material','Trips','Signed off'],...f,['Total','','','',{f:`SUM(E2:E${f.length+1})`,v:f.reduce((a,x)=>a+x[4],0)}]]},{name:'Trips',w:[12,13,12,14,24,12,18],rows:[['Date','Contractor','Material','Truck','Driver','Departed','Clerk'],...L]}])))};
 // ---- setup
 function drawSetup(){
-  const M=SETS().materials||{},canM=['admin','geology'].includes(role()),canT=['admin','supervisor'].includes(role());$('matBox').hidden=!canM;$('trBox').hidden=!canT;$('peBox').hidden=role()!=='admin';
+  const M=SETS().materials||{},canM=['admin','geology'].includes(role()),canT=['admin','supervisor'].includes(role());$('matBox').hidden=!canM;$('trBox').hidden=!canT;$('peBox').hidden=role()!=='admin'||RP.test;
   $('matT').innerHTML=`<thead><tr><th>Material</th><th>Site</th>${CONS.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${Object.entries(M).sort((a,b)=>(a[1].site||'').localeCompare(b[1].site||'')||a[0].localeCompare(b[0],'en',{numeric:true})).map(([m,v])=>`<tr><td><b>${esc(m)}</b></td><td>${esc(v.site)}</td>${CONS.map(c=>`<td><input type="checkbox" data-m="${esc(m)}" data-k="${c}" ${v.open?.[c]?'checked':''} aria-label="${esc(m)} open to ${c}" style="width:24px;height:24px;min-height:0;accent-color:var(--pen)"></td>`).join('')}</tr>`).join('')}</tbody>`;
   const c=mine()||tcon||'Rabotec',T=SETS().trucks?.[c]||{};$('tcons').innerHTML=mine()?'':CONS.map(k=>`<button class="chip" data-tc="${k}" aria-pressed="${k===c}">${k}</button>`).join('');
   if(document.activeElement?.dataset?.drv)return;
@@ -432,15 +471,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   else if(d.span){const e=demo?DDAY:today;$('to').value=e;$('from').value=d.span==='m'?e.slice(0,8)+'01':plus(e,-6);loadReports()}});
 document.addEventListener('change',e=>{const d=e.target.dataset;if(d.m){const v=SETS().materials[d.m];putMat(d.m,{...v,open:{...v.open,[d.k]:e.target.checked}})}else if(d.drv)putTruck(d.drv,{driver:e.target.value.trim()})});
 $('day').onchange=()=>{if($('day').value)setDay($('day').value)};$('from').onchange=$('to').onchange=loadReports;
-$('as').innerHTML=Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');$('as').onchange=()=>{as=$('as').value;R=null;if(page==='reports')loadReports();draw()};
+$('as').innerHTML=Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');$('as').onchange=()=>{as=$('as').value;if(RP.test)return RP.testAs(...as.split('-'));R=null;if(page==='reports')loadReports();draw()};
 function setDay(d){day=d;stopB?.();stopB=null;B=null;if(!demo&&RP.me()&&d!==today)stopB=RP.watchDay(d,x=>{B=x;fresh()});draw()}
 // other people's entries redraw the page, but not under a press or an open field
 let held=false,late=false;const fresh=()=>{const f=document.activeElement;if(held||f?.dataset?.drv)late=true;else draw()};
 addEventListener('pointerdown',()=>held=true,true);addEventListener('pointerup',()=>{held=false;if(late){late=false;setTimeout(draw,80)}},true);
 window.RPUI={open,close,say,links,setup(){if(page==='setup')fresh()},late(){link='late';fresh()},back(){},
-  attach(x){demo=!!NM&&!RP.connected();stopA?.();stopB?.();stopA=stopB=null;A=B=R=null;link='wait';if(x){today=ymd(Date.now());stopA=RP.watchDay(today,v=>{link='ok';A=v;fresh()});setDay(day&&day!==DDAY?day:today)}else draw()}};
+  attach(x){demo=!!NM&&!RP.connected()&&!RP.test;stopA?.();stopB?.();stopA=stopB=null;A=B=R=null;link='wait';if(x){today=ymd(Date.now());stopA=RP.watchDay(today,v=>{link='ok';A=v;fresh()});setDay(day&&day!==DDAY?day:today)}else draw();if(page==='reports'&&x)loadReports()}};
 const c=location.hash.match(/^#c=([\w+/=]+)$/);if(c){if(RP.useCode(c[1]))demo=false;history.replaceState(null,'',location.pathname+location.search)}
-day=demo?DDAY:today;draw();RP.begin();
+day=demo?DDAY:today;$('tClerk').onclick=()=>window.open('clerk.html','_blank');$('tClear').onclick=()=>{open(`<h2>Start the test again?</h2><p style="margin-top:8px">This clears the trips, corrections and sign-offs you made, and brings back the sample.</p><button class="main" id="ok" style="margin-top:18px;width:100%">Clear and start again</button>`);$('ok').onclick=RP.testClear};if(RP.test)setInterval(RP.sampleDays,20000);draw();RP.begin();
 setInterval(()=>{if(!demo&&ymd(Date.now())!==today)RPUI.attach(RP.link());else if(page==='live'&&!held&&!$('dlg').open)draw()},30000);
 }
 </script>
