@@ -1,0 +1,20 @@
+# Signing key and real names never go in
+keep-private/
+*.jks
+*.keystore
+keystore-password.txt
+app/www/names.js
+web/preview.html
+# Made by building and testing
+*.apk
+*.idsig
+*.zip
+app/build/
+node_modules/
+__pycache__/
+*.png
+!app/android/res/**/*.png
+app/test/*.xlsx
+app/test/*.pdf
+app/test/p.html
+r.xlsx

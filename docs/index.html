@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ROM pad dashboard</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;600;700&family=Sofia+Sans+Condensed:wght@800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17120f);--ink:light-dark(#1b1410,#f7efe9);--soft:light-dark(#f3efec,#261e19);--line:light-dark(#d9d0ca,#43372f);--mute:light-dark(#65574e,#b9a99d);--earth:light-dark(#c4481c,#a63a14);--pen:light-dark(#1d3fb8,#9db4ff);--stop:light-dark(#a3122a,#ff9aa8);--c1:light-dark(#c4481c,#d8602f);--c2:light-dark(#1d3fb8,#7d97f5);--c3:light-dark(#8a7a00,#a8962a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Sofia Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0}h2{font-size:28px}h3{margin:18px 0 0;font-size:18px}p{margin:0}.mute{color:var(--mute)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:1.5px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}button:hover{border-color:var(--ink)}button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input,select,textarea{min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;font-size:16px}dialog :is(input,select,textarea){width:100%}
+label{display:block;font-weight:600;margin-top:12px}:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.chip[aria-pressed=true]{background:var(--pen);border-color:var(--pen);color:var(--bg)}[hidden]{display:none!important}
+.bad,.err{color:var(--stop);font-weight:700}.li{display:flex;gap:12px;align-items:center;border-top:1.5px solid var(--line);padding:10px 0}.li>div{flex:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--earth);color:#fff}
+header .in,main{max-width:1360px;margin:auto;padding-inline:clamp(16px,2.5vw,36px)}
+header .top{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;padding-top:14px}
+header h1{font-size:28px;margin-right:auto}
+#total{font-size:64px;line-height:.85}
+header .who{display:flex;gap:10px;align-items:center;font-size:15px}header .who button,header .who select{background:#fff;color:#1b1410;border-color:#fff}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:12px}
+nav button{flex:none;background:none;border:0;border-radius:8px 8px 0 0;color:#fff;min-height:48px;padding:8px 18px}nav button[aria-current=page]{background:var(--bg);color:var(--ink)}
+main{padding-block:22px 80px}
+</style>
+<header><div class="in"><div class="top"><div style="margin-right:auto"><h1 id="title">ROM pad dashboard</h1><p id="sub"></p></div><div class="who"><span id="who"></span><select id="as" aria-label="Viewing as" hidden></select><button data-acct="1" id="acct" hidden>Account</button></div><div class="num" id="total"></div></div><nav id="nav" aria-label="Pages"></nav></div></header>
+<main>
+<p id="note" class="mute" role="status" style="margin-bottom:14px"></p>
+<section id="gate" hidden style="max-width:520px"><h2>Haulage from Abore and Esaase, live</h2><p style="margin:12px 0 20px">Sign in with the user name your app admin gave you.</p><button class="main" data-acct="1" id="gBtn">Sign in</button></section>
+
+<style>
+#lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0 40px}
+.lane{display:grid;grid-template-columns:1fr auto;align-content:start;gap:2px 12px;padding-bottom:26px}
+.lane .n{font-size:84px;line-height:.8;text-align:right}.lane h2{font-size:32px}
+.lane svg{grid-column:1/-1;width:100%;height:64px;margin-top:12px;background:var(--soft);border-radius:4px;display:block}
+.axis{grid-column:1/-1;display:flex;justify-content:space-between;font-size:13px;color:var(--mute);padding:3px 0 6px}
+.ph{grid-column:1/-1;display:grid;grid-template-columns:92px 1fr auto;gap:10px;border-top:1.5px solid var(--line);padding:9px 0}
+.lane .k{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1.5px solid var(--line);padding-top:10px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:30px 48px;margin-top:12px}
+table{border-collapse:collapse;font-size:15px;width:100%}th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:left;white-space:nowrap}th{color:var(--mute);font-weight:600}td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}td.p{color:var(--pen);font-weight:600}
+.sheet,.scroll{overflow-x:auto}.sheet td.p{padding:0}.sheet td.p>*{display:block;padding:7px 9px}.sheet td.p button{min-height:36px;border:0;border-radius:4px;background:none;color:var(--pen);width:100%;text-align:left}.sheet td.p button:hover{background:var(--pen);color:var(--bg)}.sheet td.p button.fx{text-decoration:underline wavy}
+</style>
+<section id="live" hidden><div id="lanes"></div><div class="two"><div><h2>Latest departures</h2><div class="scroll"><table id="feed" style="margin-top:8px"></table></div></div><div><h2>Trips by material</h2><div id="mats" style="margin-top:8px"></div><h2 style="margin-top:30px">Stoppages and breakdowns</h2><div id="lStops" style="margin-top:8px"></div></div></div></section>
+
+<style>
+.sign{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;background:var(--soft);border-radius:10px;padding:14px 18px;margin:18px 0 4px}.sign>div{flex:1 1 280px}.sign.on{background:var(--ink);color:var(--bg)}.sign.on button{background:var(--bg);color:var(--ink);border-color:var(--bg)}
+</style>
+<section id="sheets" hidden><div class="row"><input type="date" id="day" aria-label="Day"><div class="row" id="cons" role="group" aria-label="Contractor"></div><span style="flex:1"></span><button id="pdf">Print or save PDF</button><button id="xls">Excel file</button></div><div id="sheetBody"></div></section>
+
+<style>
+.plot{display:grid;grid-template-columns:44px 1fr;gap:0 8px;margin-top:14px}
+.y{position:relative;height:280px;font-size:13px;color:var(--mute)}.y span{position:absolute;right:0;transform:translateY(50%)}
+.cols{position:relative;height:280px;display:flex;align-items:flex-end;justify-content:space-around;border-bottom:1px solid var(--mute)}
+.cols>i{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+.col{position:relative;flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;border:0;background:none;padding:0;border-radius:0;min-height:0}
+.col b{display:block;width:min(24px,70%)}.col b:first-of-type{border-radius:4px 4px 0 0}.col:hover{background:var(--soft)}
+.col em{font-style:normal;font-size:14px;font-weight:700}
+.xs{grid-column:2;display:flex;justify-content:space-around;font-size:13px;color:var(--mute);padding-top:6px}.xs span{flex:1;text-align:center}
+.key{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px;font-size:15px}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:10px 14px;font-size:15px}
+.bar{display:grid;grid-template-columns:92px 1fr 60px;gap:10px;align-items:center;padding:5px 0}.bar i{display:block;height:20px;background:var(--earth);border-radius:0 4px 4px 0;min-width:2px}.bar b{text-align:right;font-size:18px}
+</style>
+<section id="reports" hidden><div class="row"><label for="from" style="margin:0">From</label><input type="date" id="from"><label for="to" style="margin:0">to</label><input type="date" id="to"><button data-span="7">Last 7 days</button><button data-span="m">This month</button><span style="flex:1"></span><button id="rxls">Excel file</button></div>
+<h2 id="rHead" style="margin-top:24px"></h2><div class="key" id="key"></div><div class="plot"><div class="y" id="y"></div><div class="cols" id="cols"></div><div class="xs" id="xs"></div></div>
+<div class="two" style="margin-top:34px"><div class="scroll"><h2>Day by day</h2><table id="rTab" style="margin-top:8px"></table></div><div><h2>By material</h2><div id="rMat" style="margin-top:8px"></div></div></div></section>
+
+<section id="setup" hidden><div class="two" style="margin-top:0"><div id="matBox"><h2>Stockpiles open now</h2><p class="mute" style="margin:6px 0 10px">Clerks can choose only the materials ticked for their contractor.</p><div class="scroll"><table id="matT"></table></div><div class="row" style="margin-top:12px"><input id="nm" placeholder="New material ID" aria-label="New material ID" style="width:180px"><select id="ns" aria-label="Site"><option>Abore</option><option>Esaase</option></select><button id="nAdd">Add material</button></div></div>
+<div><div id="trBox"><h2>Trucks and drivers</h2><p class="mute" style="margin:6px 0 10px">Changes reach the phones when a clerk opens the next sheet.</p><div class="row" id="tcons" role="group" aria-label="Contractor"></div><div class="scroll"><table id="trT" style="margin-top:8px"></table></div><div class="row" style="margin-top:12px"><input id="tn" inputmode="numeric" placeholder="Truck number" aria-label="Truck number" style="width:150px"><input id="td" placeholder="Driver" aria-label="Driver" style="width:200px"><button id="tAdd">Add truck</button></div></div>
+<div id="peBox" style="margin-top:34px"><h2>People and links</h2><div class="row" style="margin-top:12px"><button class="main" id="pe">People and access</button><button id="ln">Links for phones and computers</button></div></div></div></div></section>
+</main>
+<div id="tip" hidden></div>
+<style>
+dialog{border:0;border-radius:14px;padding:22px;width:min(480px,calc(100vw - 24px));max-height:88vh;overflow:auto;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#000a}dialog h2{padding-right:50px}.x{position:absolute;top:10px;right:10px;width:44px;padding:0;border:0;font-size:24px}
+#toast{position:fixed;left:16px;right:16px;bottom:20px;max-width:520px;margin:auto;background:var(--ink);color:var(--bg);border-radius:10px;padding:14px 18px;font-weight:600;z-index:10}
+</style>
+<dialog id="dlg"><button class="x" id="dx" aria-label="Close">×</button><div id="db"></div></dialog><div id="toast" role="status" hidden></div>
+<script>
+window.WEB=true;window.RULES="{\n  \"rules\": {\n    \"users\": {\n      \".read\": \"auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'\",\n      \"$uid\": {\n        \".read\": \"auth != null && auth.uid === $uid\",\n        \".write\": \"auth != null && ((!root.child('users').exists() && auth.uid === $uid) || root.child('users').child(auth.uid).child('role').val() === 'admin')\",\n        \".validate\": \"newData.child('name').isString() && newData.child('role').isString() && newData.child('role').val().matches(/^(admin|asanko|geology|supervisor|clerk|off)$/)\"\n      }\n    },\n    \"days\": {\n      \"$con\": {\n        \".read\": \"auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'asanko' || root.child('users').child(auth.uid).child('role').val() === 'geology' || ((root.child('users').child(auth.uid).child('role').val() === 'supervisor' || root.child('users').child(auth.uid).child('role').val() === 'clerk') && root.child('users').child(auth.uid).child('con').val() === $con))\",\n        \"$date\": {\n          \"sheets\": {\n            \"$sheet\": {\n              \".write\": \"auth != null && newData.exists() && root.child('days').child($con).child($date).child('sign').child('now').child('on').val() !== true && (root.child('users').child(auth.uid).child('role').val() === 'admin' || ((root.child('users').child(auth.uid).child('role').val() === 'clerk' || root.child('users').child(auth.uid).child('role').val() === 'supervisor') && root.child('users').child(auth.uid).child('con').val() === $con))\"\n            }\n          },\n          \"fixes\": {\n            \"$fix\": {\n              \".write\": \"auth != null && !data.exists() && newData.exists() && root.child('days').child($con).child($date).child('sign').child('now').child('on').val() !== true && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && root.child('users').child(auth.uid).child('con').val() === $con\",\n              \".validate\": \"newData.child('uid').val() === auth.uid && newData.child('reason').isString() && newData.child('reason').val().length > 2 && newData.child('kind').val().matches(/^(edit|remove|add)$/)\"\n            }\n          },\n          \"sign\": {\n            \"now\": {\n              \".write\": \"auth != null && newData.exists() && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && root.child('users').child(auth.uid).child('con').val() === $con\",\n              \".validate\": \"newData.child('uid').val() === auth.uid && newData.child('on').isBoolean()\"\n            },\n            \"log\": {\n              \"$entry\": {\n                \".write\": \"auth != null && !data.exists() && newData.exists() && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && root.child('users').child(auth.uid).child('con').val() === $con\",\n                \".validate\": \"newData.child('uid').val() === auth.uid\"\n              }\n            }\n          }\n        }\n      }\n    },\n    \"setup\": {\n      \"materials\": {\n        \".read\": \"auth != null && root.child('users').child(auth.uid).child('role').val() !== null && root.child('users').child(auth.uid).child('role').val() !== 'off'\",\n        \".write\": \"auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'geology')\"\n      },\n      \"trucks\": {\n        \"$con\": {\n          \".read\": \"auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'asanko' || root.child('users').child(auth.uid).child('role').val() === 'geology' || ((root.child('users').child(auth.uid).child('role').val() === 'supervisor' || root.child('users').child(auth.uid).child('role').val() === 'clerk') && root.child('users').child(auth.uid).child('con').val() === $con))\",\n          \".write\": \"auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (root.child('users').child(auth.uid).child('role').val() === 'supervisor' && root.child('users').child(auth.uid).child('con').val() === $con))\"\n        }\n      }\n    }\n  }\n}";
+// The browser's versions of sharing, saving and printing
+window.Android={share:t=>navigator.clipboard.writeText(t).then(()=>RPUI.say('Copied'),()=>RPUI.say('Could not copy.')),buzz(){},
+  async file(n,m,b){const u=Uint8Array.from(atob(b),c=>c.charCodeAt(0)),x=new Blob([u],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    if(window.claude?.use){const d=await claude.use('downloads');if(d)return d.save({filename:n,data:x}).catch(()=>{});return RPUI.say('Downloads are not available here.')}
+    const a=document.createElement('a');a.href=URL.createObjectURL(x);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9e3)},
+  print(t,h){if(window.claude?.use)return RPUI.say('Printing works in the real dashboard, not in this preview.');document.getElementById('pf')?.remove();const f=document.createElement('iframe');f.id='pf';f.style.cssText='position:fixed;width:0;height:0;border:0';f.srcdoc=h;f.onload=()=>{f.contentWindow.focus();f.contentWindow.print()};document.body.append(f)}};
+</script>
+<script>
+// What both the clerk app and the web dashboard need to know about a tally
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const CONS=['Rabotec','BLOJ','AKL'],PRE={Rabotec:'TT',BLOJ:'BJ-TT',AKL:'AK-TT'};
+const MATS={Abore:['AB1','AB2','AB3','AB4','AB5','AB6','AB7','AB8'],Esaase:['ES2','ES3','ES8','ES8A','ES9A','ES10A','EMLG10A']};
+const WHY=['Queue at Obotan ROM pad','Blasting','No stockpile released','Excavator down','Dust','Rain or fog','Equipment escort','Community','Safety meeting','Other'];
+const roster=c=>(window.NAMES?.C[c]?.list||'').split('|').filter(Boolean).map(x=>{const i=x.indexOf(' ');return{no:x.slice(0,i),driver:x.slice(i+1),shop:false}});
+const byT=(a,b)=>a.t-b.t||String(a.id).localeCompare(String(b.id),'en',{numeric:true});
+const siteOf=(m,d='')=>Object.keys(MATS).find(k=>MATS[k].includes(m))||(/^E/.test(m)?'Esaase':/^A/.test(m)?'Abore':d);
+// All phones of one contractor on one day read as one crew: one count, one list of trucks
+function crew(con,ph,fixes=[]){
+  const T=roster(con),get=(no,driver='')=>{let t=T.find(x=>x.no===no);if(!t)T.push(t={no,driver,shop:false});return t};
+  ph.forEach(p=>(p.added||[]).forEach(a=>get(a.no,a.driver)));
+  const L=ph.flatMap(p=>(p.trips||[]).map(x=>({...x,p:p.key,clerk:p.clerk}))).sort(byT);
+  // A supervisor's corrections sit on top; the clerk's own entry is never overwritten
+  fixes.slice().sort((a,b)=>(a.at||0)-(b.at||0)).forEach(f=>{const i=L.findIndex(x=>x.p===f.sheet&&String(x.id)===String(f.trip));
+    if(f.kind==='add')L.push({id:f.id,p:'fix',no:f.no,driver:f.driver,mat:f.mat,t:f.t,clerk:f.name,fixed:true});
+    else if(i>=0&&f.kind==='remove')L.splice(i,1);else if(i>=0)Object.assign(L[i],{no:f.no,t:f.t,driver:f.driver,mat:f.mat,fixed:true})});
+  L.sort(byT);
+  const ev=[...L.map(x=>({no:x.no,driver:x.driver,shop:false,t:x.t})),...ph.flatMap(p=>[...(p.ev||[]),...(p.ev?[]:(p.shop||[]).map(no=>({no,shop:true,t:p.trips?.at(-1)?.t||0})))])].sort((a,b)=>a.t-b.t);
+  ev.forEach(e=>{const t=get(e.no);if('driver'in e)t.driver=e.driver;if('shop'in e)t.shop=e.shop;if('gone'in e)t.gone=e.gone});const ran=new Set(L.map(x=>x.no));
+  const st=[];ph.flatMap(p=>(p.stops||[]).map(x=>({...x,mats:[p.mat]}))).sort((a,b)=>a.a-b.a).forEach(x=>{const y=st.find(y=>y.why===x.why&&(y.note||'')===(x.note||'')&&(!y.b||x.a<=y.b));if(y){y.b=!y.b||!x.b?null:Math.max(y.b,x.b);if(!y.mats.includes(x.mats[0]))y.mats.push(x.mats[0])}else st.push(x)});
+  const M=[...new Set(ph.map(p=>p.mat))];st.forEach(x=>{if(x.mats.length<M.length)x.only=x.mats.join(', ')});
+  const mats=[...new Set([...L.map(x=>x.mat),...M])],sites=[...new Set(mats.map(m=>siteOf(m,ph[0]?.site)))].filter(Boolean),U=new Map();ph.forEach(p=>(p.units||'').split(/[,&]/).map(x=>x.trim()).filter(Boolean).forEach(x=>U.set(x.toUpperCase().replace(/\s/g,''),x)));
+  return{con,ph,trucks:T.filter(t=>!t.gone||ran.has(t.no)),every:T,L,stops:st,log:[...ph.flatMap(p=>p.log||[]),...fixes.map(f=>`${f.text} ${f.reason}. By ${f.name}, supervisor.`)],site:sites.join('/'),units:[...U.values()]}}
+const tm=(t,sfx=true)=>{const d=new Date(t),h=d.getHours();return(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+(sfx?(h<12?' am':' pm'):'')};
+const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const pid=(con,no)=>(PRE[con]??'')+' '+no;
+const dur=ms=>{const m=Math.max(0,Math.round(ms/6e4));return m<60?m+' min':Math.floor(m/60)+' h '+(m%60?m%60+' min':'')};
+function matCount(L){const m={};L.forEach(x=>m[x.mat]=(m[x.mat]||0)+1);return Object.entries(m)}
+const stopText=x=>`${x.why}${x.note?' ('+x.note+')':''}${x.only?' at '+x.only:''}: ${tm(x.a)} ${x.b?'to '+tm(x.b)+' ('+dur(x.b-x.a).trim()+')':'till now'}`;
+function sheets(con,L,cell){return matCount(L).map(([m,n])=>`<h3>${esc(m)}, ${n} trip${n===1?'':'s'}</h3><div class="sheet"><table>${sheet(con,L.filter(x=>x.mat===m),cell)}</table></div>`).join('')||'<p class="mute">No trips yet.</p>'}
+function sheet(con,L,cell=x=>(x.fixed?'<u>'+tm(x.t,false)+'</u>':tm(x.t,false))){
+  const rows=[];L.forEach(x=>{let r=rows.find(r=>r.no===x.no&&r.driver===x.driver);if(!r)rows.push(r={no:x.no,driver:x.driver,t:[]});r.t.push(x)});
+  const w=Math.max(1,...rows.map(r=>r.t.length)),I=[...Array(w).keys()];
+  return `<thead><tr><th>Truck</th><th>Total</th><th>Driver</th>${I.map(i=>`<th>${i+1}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(pid(con,r.no))}</b></td><td><b>${r.t.length}</b></td><td>${esc(r.driver)}</td>${I.map(i=>`<td class="p">${r.t[i]?cell(r.t[i]):''}</td>`).join('')}</tr>`).join('')}<tr><td><b>Total</b></td><td><b>${L.length}</b></td><td></td>${I.map(i=>`<td><b>${rows.filter(r=>r.t[i]).length}</b></td>`).join('')}</tr></tbody>`;
+}
+const ymd=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+</script>
+<script>
+// Phone storage, logins, live link (Firebase Realtime Database over REST), PDF, Excel and sharing.
+window.RP=(()=>{
+const $=i=>document.getElementById(i),A=window.Android,UI=()=>window.RPUI;
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+const ROLE={admin:'App admin',asanko:'Asanko management',geology:'Asanko geology',supervisor:'supervisor',clerk:'tally clerk',off:'Access removed'};
+const ID='https://identitytoolkit.googleapis.com/v1/accounts:',TK='https://securetoken.googleapis.com/v1/token?key=';
+let cfg=get('rp-cfg',null),me=get('rp-me',null),tok='',exp=0,skew=0;
+const all=()=>!!me&&['admin','asanko','geology'].includes(me.role),con=()=>me&&!all()?me.con||'':'',canTally=()=>!me||['admin','supervisor','clerk'].includes(me.role);
+const fail=(code,m)=>Object.assign(new Error(m||code),{code});
+// ---------- logins
+const mail=u=>{u=u.trim().toLowerCase();return u.includes('@')?u:u.replace(/[^a-z0-9._-]/g,'')+'@example.com'};
+async function idp(what,body){
+  let r,j;try{r=await fetch(ID+what+'?key='+encodeURIComponent(cfg.key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,returnSecureToken:true})});j=await r.json()}catch(e){throw fail('unavailable','No internet connection. Try again when it is back.')}
+  if(r.ok)return j;const m=j?.error?.message||'';
+  throw fail('auth',/INVALID_LOGIN|EMAIL_NOT_FOUND|INVALID_PASSWORD/.test(m)?'That user name or password is not right.':/EMAIL_EXISTS/.test(m)?'That user name is already taken.':/WEAK_PASSWORD/.test(m)?'Use a password of at least 6 characters.':/USER_DISABLED/.test(m)?'This account has been switched off.':/TOO_MANY/.test(m)?'Too many tries. Wait a few minutes.':/OPERATION_NOT_ALLOWED|CONFIGURATION_NOT_FOUND/.test(m)?'Email and password sign-in is not switched on in Firebase yet.':/API key/i.test(m)?'The web API key is not right.':'Sign-in failed: '+m);
+}
+async function token(force){
+  if(!me)throw fail('revoked');if(!force&&tok&&Date.now()<exp)return tok;
+  let r,j;try{r=await fetch(TK+encodeURIComponent(cfg.key),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(me.refresh)});j=await r.json()}catch(e){throw fail('unavailable')}
+  if(!r.ok){if(r.status>=500)throw fail('unavailable');out('Your sign-in has ended. Sign in again.');throw fail('revoked')}
+  tok=j.id_token;exp=Date.now()+(+j.expires_in-120)*1000;me.refresh=j.refresh_token;put('rp-me',me);return tok}
+async function api(method,path,body,again){
+  const t=await token(again);let r;try{r=await fetch(`${cfg.url}/${path}.json?auth=${t}`,{method,body:body===undefined?undefined:JSON.stringify(body)})}catch(e){throw fail('unavailable')}
+  if(r.status===401||r.status===403){if(!again)return api(method,path,body,true);throw fail('invalid_argument','You do not have access to that.')}
+  if(!r.ok)throw fail('unavailable');return r.json()}
+function use(j){tok=j.idToken;exp=Date.now()+(+j.expiresIn-120)*1000;me={uid:j.localId,refresh:j.refreshToken,role:'off'}}
+async function profile(){
+  const p=await api('GET','users/'+me.uid);const was=me.role+me.con;
+  if(!p||p.role==='off'){out(p?'Your access has been removed. Ask the app admin.':'This account has no role yet. Ask the app admin to add you.');throw fail('revoked')}
+  Object.assign(me,{name:p.name,role:p.role,con:p.con||''});put('rp-me',me);if(was!==me.role+me.con)UI().attach(link());setup0();if(me.role==='admin'&&window.NAMES)seed()}
+async function signIn(u,p){use(await idp('signInWithPassword',{email:mail(u),password:p}));try{await profile()}catch(e){me=null;tok='';throw e.code==='revoked'?fail('auth','This account has no access. Ask the app admin.'):e}put('rp-me',me);UI().attach(link());setup0()}
+async function first(name,u,p){let j;try{j=await idp('signUp',{email:mail(u),password:p})}catch(e){if(!/taken/.test(e.message))throw e;j=await idp('signInWithPassword',{email:mail(u),password:p})}
+  use(j);const user={name,role:'admin',user:u.trim().toLowerCase()};try{await api('PUT','users/'+me.uid,user)}catch(e){me=null;tok='';throw e.code==='invalid_argument'?fail('auth','This database already has an admin, or its rules are not in place yet.'):e}
+  Object.assign(me,{name,role:'admin',con:''});put('rp-me',me);await seed();UI().attach(link());setup0()}
+function out(msg){me=null;tok='';localStorage.removeItem('rp-me');streams.forEach(s=>s.stop());streams.clear();UI().attach(null);if(msg)UI().say(msg)}
+// ---------- live link: users/<uid>, days/<contractor>/<date>/{sheets,fixes,sign}, setup/{materials,trucks}
+const streams=new Set(),sent={},sentAt={};
+const flat=d=>{const{trips,...m}=d,t={};(trips||[]).forEach(x=>t['t'+x.id]=x);return{m:{...m,by:me.uid},t}};
+const signed={};
+async function send(key,d){
+  if(con()&&d.con!==con()||!canTally())return;if(signed[d.con+d.date])throw fail('locked');
+  const p=`days/${d.con}/${d.date}/sheets/${key}`,n=flat(d),o=sent[key],at={'.sv':'timestamp'};sentAt[key]=Date.now();
+  try{if(!o)await api('PUT',p,{...n.m,trips:n.t,at});
+  else{const q={at,by:me.uid};for(const k in n.m)if(JSON.stringify(n.m[k])!==JSON.stringify(o.m[k]))q[k]=n.m[k]??null;
+    for(const k in{...o.t,...n.t})if(JSON.stringify(n.t[k])!==JSON.stringify(o.t[k]))q['trips/'+k]=n.t[k]??null;
+    await api('PATCH',p,q)}}
+  catch(e){if(e.code==='invalid_argument'&&(await api('GET',`days/${d.con}/${d.date}/sign/now`))?.on){signed[d.con+d.date]=true;throw fail('locked')}throw e}
+  sent[key]=n}
+function setAt(root,path,v){const s=path.split('/').filter(Boolean);if(!s.length)return v||{};let o=root;s.slice(0,-1).forEach(k=>o=(o[k]??={}));if(v===null)delete o[s.at(-1)];else o[s.at(-1)]=v;return root}
+function stream(path,on){
+  let es=null,dead=false,tree={},tries=0,timer=0,beat=0;
+  const s={stop(){dead=true;es?.close();clearTimeout(timer);clearInterval(beat);streams.delete(s)}};streams.add(s);let heard=Date.now();
+  const again=()=>{es?.close();es=null;if(dead)return;clearTimeout(timer);const d=[1,3,6,10][Math.min(tries++,3)]*1000;if(tries>1)UI().late();
+    timer=setTimeout(async()=>{if(tries>2)try{tree=await api('GET',path)||{};on(tree)}catch(e){}open(tries>1)},d)};
+  const open=async fresh=>{if(dead)return;let t;try{t=await token(fresh)}catch(e){return e.code==='revoked'?s.stop():again()}if(dead)return;
+    es=new EventSource(`${cfg.url}/${path}.json?auth=${t}`);heard=Date.now();
+    const got=f=>e=>{heard=Date.now();tries=0;const m=JSON.parse(e.data);if(m)f(m);on(tree)};
+    es.addEventListener('put',got(m=>tree=setAt(tree,m.path,m.data)));
+    es.addEventListener('patch',got(m=>{for(const k in m.data)tree=setAt(tree,m.path+'/'+k,m.data[k])}));
+    es.addEventListener('keep-alive',()=>heard=Date.now());
+    es.addEventListener('cancel',again);es.addEventListener('auth_revoked',()=>{exp=0;again()});es.onerror=again};
+  beat=setInterval(()=>{if(es&&Date.now()-heard>80000)again()},10000);
+  s.kick=()=>{if(!es){tries=0;clearTimeout(timer);open()}};open();return s}
+addEventListener('online',()=>{streams.forEach(s=>s.kick());if(me)profile().catch(()=>{})});
+// Everything about one day that this person may see: sheets, supervisor corrections and sign-offs.
+// Today is a live feed per contractor (browsers allow few open feeds); other days are read again every 20 seconds.
+function poll(path,on){let dead=false,timer=0;const s={stop(){dead=true;clearTimeout(timer);streams.delete(s)},kick(){clearTimeout(timer);go()}};streams.add(s);
+  const go=async()=>{if(dead)return;try{const t=await api('GET',path)||{};if(!dead)on(t)}catch(e){if(e.code==='revoked')return s.stop()}timer=setTimeout(go,20000)};go();return s}
+function watchDay(date,next){
+  const cs=con()?[con()]:CONS,G={},live=date===ymd(Date.now());
+  const ss=cs.map(c=>(live?stream:poll)(`days/${c}/${date}`,t=>{G[c]=t;signed[c+date]=t.sign?.now?.on===true;
+    for(const i in t.sheets)if(sentAt[i]&&t.sheets[i].at){skew=sentAt[i]-t.sheets[i].at;delete sentAt[i]}
+    if(Object.keys(G).length<cs.length)return;next(unpack(G))}));
+  const stop=()=>ss.forEach(s=>s.stop());stop.again=()=>ss.forEach(s=>s.kick());return stop}
+function unpack(G){const x={shifts:{},fixes:{},signs:{}};for(const c in G){for(const id in G[c].sheets)x.shifts[id]={...G[c].sheets[id],trips:Object.values(G[c].sheets[id].trips||{})};x.fixes[c]=Object.entries(G[c].fixes||{}).map(([id,f])=>({...f,id}));x.signs[c]=G[c].sign||{}}return x}
+const link=()=>!me||!cfg?null:{doc:p=>({set:d=>send(p.split('/')[1],d)}),watchDay};
+const uid4=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const fix=(c,date,f)=>api('PUT',`days/${c}/${date}/fixes/${uid4()}`,{...f,uid:me.uid,name:me.name,at:{'.sv':'timestamp'}});
+const sign=(c,date,on,x)=>{const v={on,uid:me.uid,name:me.name,at:{'.sv':'timestamp'},...x};return api('PATCH',`days/${c}/${date}/sign`,{now:v,['log/'+uid4()]:v})};
+const range=async(c,a,b)=>{const t=await token();let r;try{r=await fetch(`${cfg.url}/days/${c}.json?orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent('"'+a+'"')}&endAt=${encodeURIComponent('"'+b+'"')}&auth=${t}`)}catch(e){throw fail('unavailable')}if(!r.ok)throw fail('unavailable');const o=await r.json()||{};return Object.fromEntries(Object.entries(o).map(([d,v])=>[d,unpack({[c]:v})]))};
+// ---------- setup the dashboard manages: materials open to each contractor, trucks and drivers
+let SET=get('rp-set',{materials:{},trucks:{}});
+let mats0=null;
+function setup0(){if(!me)return;mats0?.stop();const on=()=>{put('rp-set',SET);UI().setup?.()};
+  mats0=stream('setup/materials',t=>{SET.materials=JSON.parse(JSON.stringify(t));on()});
+  Promise.all((con()?[con()]:CONS).map(async c=>{const t=await api('GET','setup/trucks/'+c)||{};SET.trucks[c]=Object.fromEntries(Object.entries(t).map(([k,v])=>[k.replace(/^n/,''),v]))})).then(on,()=>{})}
+async function seed(){const M={};Object.entries(MATS).forEach(([site,a])=>a.forEach(m=>M[m]={site,open:{Rabotec:true,BLOJ:true,AKL:true}}));
+  try{if(!await api('GET','setup/materials'))await api('PUT','setup/materials',M);
+    for(const c of CONS)if(!await api('GET','setup/trucks/'+c)){const T={};[...roster(c),...EXTRA[c].map(no=>({no,driver:''}))].forEach(t=>T['n'+t.no]={driver:t.driver,at:1});if(window.NAMES)await api('PUT','setup/trucks/'+c,T)}}catch(e){}}
+const saveMat=(m,v)=>api('PUT','setup/materials/'+encodeURIComponent(m),v),saveTruck=async(c,no,v)=>{const x=await api('PUT',`setup/trucks/${c}/n${no}`,{...v,at:{'.sv':'timestamp'}});(SET.trucks[c]??={})[no]={...v,at:x?.at>1?x.at:Date.now()};put('rp-set',SET);UI().setup?.()};
+function matsFor(c){const E=Object.entries(SET.materials);if(!E.length)return MATS;const o={};E.filter(([,v])=>v.open?.[c]).sort((a,b)=>a[0].localeCompare(b[0],'en',{numeric:true})).forEach(([m,v])=>(o[v.site||'Abore']??=[]).push(m));return o}
+// ---------- this phone's own record
+const DOC='rp-doc-';
+function keep(key,d){put(DOC+key,d)}
+function local(day){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(DOC+day))o[k.slice(DOC.length)]=get(k,{})}return o}
+function prune(){const old=new Date(Date.now()-45*864e5),d=old.getFullYear()+'-'+String(old.getMonth()+1).padStart(2,'0')+'-'+String(old.getDate()).padStart(2,'0');Object.keys(localStorage).filter(k=>k.startsWith(DOC)&&k.slice(DOC.length,DOC.length+10)<d).forEach(k=>localStorage.removeItem(k))}
+const EXTRA={Rabotec:['80','101','108','124'],BLOJ:['1012','1083','1107','6075','6090'],AKL:['2061','2110']};
+function remember(c,T){const was=get('rp-roster-'+c,[]);put('rp-roster-'+c,T.map(({no,driver,gone})=>({no,driver,gone:!!gone,at:was.find(x=>x.no===no)?.at||0})))}
+function start(c,R){const K=get('rp-roster-'+c,null)||[...R,...EXTRA[c].map(no=>({no,driver:''}))],t=new Date().setHours(0,0,0,0);
+  Object.entries(SET.trucks[c]||{}).forEach(([no,s])=>{let k=K.find(x=>x.no===no);if(!k)K.push({no,driver:s.driver||'',at:s.at,gone:!!s.off});else if((s.at||0)>(k.at||0)){if(s.at>1)k.driver=s.driver||'';k.at=s.at;k.gone=!!s.off}});put('rp-roster-'+c,K);
+  return{added:K.filter(x=>!R.some(y=>y.no===x.no)).map(({no,driver})=>({no,driver:driver||''})),ev:K.flatMap(x=>{const b=R.find(y=>y.no===x.no),e=[];if(b&&b.driver!==x.driver)e.push({no:x.no,t,driver:x.driver||''});if(x.gone)e.push({no:x.no,t,gone:true});return e})}}
+// ---------- screens
+const field=(i,l,x='')=>`<label for="${i}">${l}</label><input id="${i}" ${x}>`,go=(i,l)=>`<p class="err" id="aErr" hidden></p><button class="main" id="${i}" style="margin-top:18px;width:100%">${l}</button>`;
+const busy=(b,f)=>async()=>{const e=$('aErr');e.hidden=true;$(b).disabled=true;try{await f()}catch(x){if($('aErr')){$('aErr').textContent=x.message;$('aErr').hidden=false}}if($(b))$(b).disabled=false};
+const code=()=>btoa(cfg.url+'|'+cfg.key),clean=(u,k)=>{u=u.trim().replace(/\/+$/,'');if(!/^https:\/\/[\w.-]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(u)&&!/^http:\/\/127\.0\.0\.1:\d+$/.test(u))throw fail('x','The database link should look like https://name-default-rtdb.firebaseio.com');if(k.trim().length<10)throw fail('x','Enter the web API key.');return{url:u,key:k.trim()}};
+function account(){
+  if(!cfg)return connect();if(!me)return login();
+  UI().open(`<h2>${esc(me.name)}</h2><p class="mute" style="margin-top:6px">${esc((me.con?me.con+' ':'')+ROLE[me.role])}</p><div style="display:grid;gap:10px;margin-top:18px">${me.role==='admin'?`<button class="main" id="aP">People and access</button><button id="aC">${window.WEB?'Links for phones and computers':'Share connection code'}</button>`:''}<button id="aO">Sign out</button></div>`);
+  if($('aP'))$('aP').onclick=people;if($('aC'))$('aC').onclick=()=>window.WEB?UI().links():share('ROM Pad Tally connection code:\n'+code());
+  $('aO').onclick=()=>{UI().close();out()}}
+function connect(){
+  UI().open(`<h2>Connect this phone</h2><p style="margin-top:8px">Paste the connection code from your app admin.</p><label for="cc">Connection code</label><textarea id="cc" rows="3"></textarea>${go('aG','Connect')}<button id="aS" style="margin-top:10px;width:100%">I am setting this up for the first time</button>`);
+  $('aG').onclick=busy('aG',async()=>{let v;try{v=atob($('cc').value.trim().split(/\s+|#c=/).pop()).split('|')}catch(e){}if(v?.length!==2)throw fail('x','That code is not complete. Copy the whole code and try again.');cfg=clean(...v);put('rp-cfg',cfg);login()});
+  $('aS').onclick=setup}
+function setup(){
+  UI().open(`<h2>Set up the live database</h2><ol style="padding-left:20px;margin:12px 0"><li>On a computer, open console.firebase.google.com and create a project.</li><li>Under Realtime Database, create a database in locked mode.</li><li>Open its Rules tab, replace everything with the rules below, and publish.</li><li>Under Authentication, switch on Email/Password.</li><li>Copy the database link, and the Web API key from Project settings.</li></ol><button id="aR">${window.WEB?'Copy the rules':'Send me the rules'}</button>${field('su','Database link','inputmode="url" placeholder="https://…firebaseio.com"')}${field('sk','Web API key','autocomplete="off"')}<h2 style="margin-top:22px;font-size:22px">First admin account</h2>${field('sn','Your name')}${field('sm','User name','autocapitalize="none"')}${field('sp','Password','type="password"')}${go('aG','Create admin and connect')}`);
+  $('aR').onclick=async()=>share(window.RULES||await(await fetch('rules.json')).text());
+  $('aG').onclick=busy('aG',async()=>{const c=clean($('su').value,$('sk').value),n=$('sn').value.trim();if(!n||!$('sm').value.trim())throw fail('x','Enter your name and a user name.');cfg=c;try{await first(n,$('sm').value,$('sp').value)}catch(e){cfg=null;throw e}put('rp-cfg',cfg);UI().say('Connected. Add your people next.');people()})}
+function login(){
+  UI().open(`<h2>Sign in</h2>${field('lu','User name','autocapitalize="none" autocomplete="username"')}${field('lp','Password','type="password" autocomplete="current-password"')}${go('aG','Sign in')}<button id="aX" style="margin-top:10px;width:100%">Use a different connection code</button>`);
+  $('aG').onclick=busy('aG',async()=>{await signIn($('lu').value,$('lp').value);UI().close();UI().say('Signed in as '+me.name)});$('aX').onclick=()=>{cfg=null;localStorage.removeItem('rp-cfg');connect()}}
+async function people(){
+  UI().open('<h2>People and access</h2><p style="margin-top:10px">Loading…</p>');let U;try{U=await api('GET','users')||{}}catch(e){return UI().open('<h2>People and access</h2><p class="err">Could not load. Check the internet and try again.</p>')}
+  const roles=r=>[['clerk','Tally clerk'],['supervisor','Contractor supervisor'],['asanko','Asanko management'],['geology','Asanko geology (releases stockpiles)'],['admin','App admin'],...(r?[['off','No access']]:[])].map(([v,l])=>`<option value="${v}"${v===r?' selected':''}>${l}</option>`).join(''),cons=c=>CONS.map(x=>`<option${x===c?' selected':''}>${x}</option>`).join('');
+  UI().open(`<h2>People and access</h2><button class="main" id="aN" style="margin:14px 0;width:100%">Add a person</button>${Object.entries(U).sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([k,u])=>`<div class="li"><div><b>${esc(u.name)}</b><br><span class="mute">${esc((u.con?u.con+' ':'')+(ROLE[u.role]||u.role))}, ${esc(u.user)}</span></div>${k===me.uid?'':`<button data-u="${esc(k)}">Change</button>`}</div>`).join('')}`);
+  const form=(u,k)=>{UI().open(`<h2>${u?esc(u.name):'Add a person'}</h2>${u?'':field('pn','Name')+field('pu','User name','autocapitalize="none" placeholder="mary.rabotec"')+field('pp','First password','autocapitalize="none"')}<label for="pr">Role</label><select id="pr">${roles(u?.role)}</select><div id="pcB"><label for="pc">Contractor</label><select id="pc">${cons(u?.con)}</select></div>${go('aG','Save')}`);
+    const f=()=>$('pcB').hidden=!['clerk','supervisor'].includes($('pr').value);f();$('pr').onchange=f;
+    $('aG').onclick=busy('aG',async()=>{const role=$('pr').value,c=['clerk','supervisor'].includes(role)?$('pc').value:null;let id=k,b;
+      if(u)b={...u,role,con:c};else{const n=$('pn').value.trim(),us=$('pu').value.trim().toLowerCase();if(!n||!us)throw fail('x','Enter a name and a user name.');id=(await idp('signUp',{email:mail(us),password:$('pp').value})).localId;b={name:n,user:us,role,con:c}}
+      await api('PUT','users/'+id,b);people()})};
+  $('aN').onclick=()=>form();document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>form(U[b.dataset.u],b.dataset.u))}
+// ---------- sharing, PDF and Excel
+const share=t=>A?A.share(t):navigator.clipboard?.writeText(t);
+const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const grid=L=>{const r=[];L.forEach(x=>{let q=r.find(q=>q.no===x.no&&q.driver===x.driver);if(!q)r.push(q={no:x.no,driver:x.driver,t:[]});q.t.push(x.t)});return r};
+function pdfHtml(k,day,h){
+  const mats=[...new Set(k.L.map(x=>x.mat))],sig=(l,w=[])=>`<svg viewBox="0 0 300 110" width="170" height="62">${l.map(s=>`<polyline fill="none" stroke="#1d3fb8" stroke-width="2.5" points="${s.map(p=>p[0]*300+','+p[1]).join(' ')}"/>`).join('')}</svg>`;
+  return `<!DOCTYPE html><meta charset="utf-8"><title>${esc(k.con)} tally ${day}</title><style>@page{size:A4 landscape;margin:10mm}body{font:11px Arial,sans-serif;color:#000}section{page-break-after:always}section:last-child{page-break-after:auto}h1{font-size:18px;margin:0}p{margin:4px 0 8px;font-size:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #555;padding:3px 5px;text-align:left;white-space:nowrap}tr{page-break-inside:avoid}thead{display:table-header-group}.e{display:flex;gap:40px;margin-top:12px;align-items:flex-end;page-break-inside:avoid}</style>`+
+  (mats.length?mats:['']).map(m=>{const L=k.L.filter(x=>x.mat===m),R=grid(L),w=Math.max(10,...R.map(r=>r.t.length)),I=[...Array(w).keys()],cl=[...new Set(L.map(x=>x.clerk).filter(Boolean))].join(', ');
+    return `<section><h1>${esc(k.con)}: ${esc(h.site(m)||k.site)} ore rehandling tally sheet</h1><p>${nice(day)} &nbsp; Material: <b>${esc(m)}</b> &nbsp; Excavators: ${esc(k.units.join(', '))} &nbsp; Total trips: <b>${L.length}</b></p><table><thead><tr><th>No</th><th>Driver</th><th>Truck</th>${I.map(i=>`<th>${i+1}</th>`).join('')}<th>Total</th></tr></thead><tbody>${R.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.driver)}</td><td>${esc(h.id(k.con,r.no))}</td>${I.map(j=>`<td>${r.t[j]?tm(r.t[j],false):''}</td>`).join('')}<td><b>${r.t.length}</b></td></tr>`).join('')}<tr><td></td><td><b>Total</b></td><td></td>${I.map(j=>`<td><b>${R.filter(r=>r.t[j]).length||''}</b></td>`).join('')}<td><b>${L.length}</b></td></tr></tbody></table>
+    ${k.stops.length?`<p style="margin-top:10px"><b>Stoppages:</b> ${k.stops.map(x=>esc(h.stop(x))).join('; ')}</p>`:''}<div class="e"><div>Tally clerk: ${esc(cl||h.clerk)}<br>${sig(h.sig)}</div><div>Contractor supervisor: ${h.sign?.on?`<b>${esc(h.sign.name)}</b><br>Signed off ${esc(new Date(h.sign.at).toLocaleDateString('en-GB'))} at ${tm(h.sign.at)}`:'not signed off yet'}</div></div></section>`}).join('')}
+const crcT=[...Array(256).keys()].map(n=>{for(let k=8;k--;)n=n&1?0xEDB88320^n>>>1:n>>>1;return n>>>0}),crc=b=>{let c=-1;for(const x of b)c=crcT[(c^x)&255]^c>>>8;return(c^-1)>>>0};
+function zip(files){const E=new TextEncoder,parts=[],cd=[];let off=0;const h=(sig,n,b,o)=>{const c=o!==undefined,d=new DataView(new ArrayBuffer(c?46:30)),s=c?2:0;d.setUint32(0,sig,true);if(c)d.setUint16(4,20,true);d.setUint16(4+s,20,true);d.setUint16(12+s,0x5a21,true);d.setUint32(14+s,crc(b),true);d.setUint32(18+s,b.length,true);d.setUint32(22+s,b.length,true);d.setUint16(26+s,n.length,true);if(c)d.setUint32(42,o,true);return new Uint8Array(d.buffer)};
+  for(const[n,t]of files){const nb=E.encode(n),b=E.encode(t);parts.push(h(0x04034b50,nb,b),nb,b);cd.push(h(0x02014b50,nb,b,off),nb);off+=30+nb.length+b.length}
+  const cl=cd.reduce((a,x)=>a+x.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cl,true);e.setUint32(16,off,true);
+  const all=[...parts,...cd,new Uint8Array(e.buffer)],o=new Uint8Array(all.reduce((a,x)=>a+x.length,0));let p=0;all.forEach(x=>{o.set(x,p);p+=x.length});return o}
+function xlsx(sheets){const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',N='http://schemas.openxmlformats.org/',col=i=>String.fromCharCode(65+i);
+  const cell=(v,i,r)=>v==null||v===''?'':v.f?`<c r="${col(i)}${r}"><f>${esc(v.f)}</f><v>${v.v}</v></c>`:v.time!==undefined?`<c r="${col(i)}${r}" s="2"><v>${v.time}</v></c>`:v.date!==undefined?`<c r="${col(i)}${r}" s="3"><v>${v.date}</v></c>`:typeof v==='number'?`<c r="${col(i)}${r}"><v>${v}</v></c>`:`<c r="${col(i)}${r}"${r===1?' s="1"':''} t="inlineStr"><is><t>${esc(v)}</t></is></c>`;
+  return zip([['[Content_Types].xml',X+`<Types xmlns="${N}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+  ['_rels/.rels',X+`<Relationships xmlns="${N}package/2006/relationships"><Relationship Id="rId1" Type="${N}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+  ['xl/workbook.xml',X+`<workbook xmlns="${N}spreadsheetml/2006/main" xmlns:r="${N}officeDocument/2006/relationships"><sheets>${sheets.map((s,i)=>`<sheet name="${esc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+  ['xl/_rels/workbook.xml.rels',X+`<Relationships xmlns="${N}package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="${N}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId99" Type="${N}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+  ['xl/styles.xml',X+`<styleSheet xmlns="${N}spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="h:mm AM/PM"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="165" applyNumberFormat="1"/></cellXfs></styleSheet>`],
+  ...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,X+`<worksheet xmlns="${N}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"${i?'':' tabSelected="1"'}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${s.w.map((w,j)=>`<col min="${j+1}" max="${j+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${s.rows.map((r,y)=>`<row r="${y+1}">${r.map((v,x)=>cell(v,x,y+1)).join('')}</row>`).join('')}</sheetData></worksheet>`])])}
+function book(k,day,h){
+  const [y,m,d]=day.split('-').map(Number),D={date:Date.UTC(y,m-1,d)/864e5+25569},T=t=>{const x=new Date(t);return{time:(x.getHours()*60+x.getMinutes())/1440}},n=k.L.length;
+  const by={};k.L.forEach(x=>{const q=by[x.no+'|'+x.mat]??={no:x.no,mat:x.mat,n:0};q.n++});const B=Object.values(by).sort((a,b)=>a.no-b.no||a.mat.localeCompare(b.mat));
+  return xlsx([{name:'Trips',w:[12,12,10,12,14,24,12,18,22],rows:[['Date','Contractor','Site','Material','Truck','Driver','Departed','Clerk','Broke down with ore'],...k.L.map(x=>[D,k.con,h.site(x.mat)||k.site,x.mat,h.id(k.con,x.no),x.driver,T(x.t),x.clerk||'',x.ore?x.ore===true?'Yes':x.ore:''])]},
+  {name:'Trips by truck',w:[14,12,10],rows:[['Truck','Material','Trips'],...B.map(b=>[h.id(k.con,b.no),b.mat,{f:`COUNTIFS(Trips!E:E,"${h.id(k.con,b.no)}",Trips!D:D,"${b.mat}")`,v:b.n}]),['Total','',{f:B.length?`SUM(C2:C${B.length+1})`:'0',v:n}]]},
+  {name:'Stoppages',w:[28,24,12,12,16],rows:[['Reason','Note','Started','Ended','Material'],...k.stops.map(x=>[x.why,x.note||'',T(x.a),x.b?T(x.b):'Not ended',x.only||'All'])]},
+  {name:'Corrections',w:[110],rows:[['Correction'],...k.log.map(x=>[x])]}])}
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
+function exp_(kind,k,day,h){const name=`${k.con} tally ${day}`;if(kind==='pdf'){const x=pdfHtml(k,day,h);A?A.print(name,x):(window.__pdf=x)}else{const u=book(k,day,h);A?A.file(name+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',b64(u)):(window.__xlsx=b64(u))}}
+function strip(){const e=$('acct');if(!e)return;e.innerHTML=me?`<span>${esc(me.name)}, ${esc((me.con?me.con+' ':'')+ROLE[me.role])}</span><button data-acct="1">Account</button>`:`<span>${cfg?'Not signed in. This phone keeps its own record.':'Not connected. This phone keeps its own record.'}</span><button data-acct="1">${cfg?'Sign in':'Connect'}</button>`;
+  document.body.dataset.role=me?(all()?(canTally()?'admin':'viewer'):'own'):'none'}
+document.addEventListener('click',e=>{if(e.target.closest('[data-acct]'))account()});
+prune();
+return{con,all,canTally,watchDay,fix,sign,range,matsFor,set:()=>SET,saveMat,saveTruck,people,xlsx,b64,pdfHtml,book,code:()=>cfg&&code(),connected:()=>!!cfg,useCode(v){try{const p=atob(v).split('|');cfg=clean(...p);put('rp-cfg',cfg);return true}catch(e){return false}},signOut:()=>out(),me:()=>me,link,keep,local,remember,start,share,strip,account,export:exp_,native:!!A,buzz:()=>A?.buzz(),
+  clock:()=>Math.abs(skew)>120000?`This phone’s clock is ${Math.round(Math.abs(skew)/6e4)} min ${skew>0?'fast':'slow'}. Set it to automatic. `:'',
+  begin(){if(me){UI().attach(link());profile().catch(()=>{})}},_t:{mail,setAt}}
+})();
+
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),NM=window.NAMES,LS=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){}};
+const COL={Rabotec:'var(--c1)',BLOJ:'var(--c2)',AKL:'var(--c3)'},ROLES={asanko:['Asanko management',''],geology:['Asanko geology',''],'supervisor-Rabotec':['Rabotec supervisor','Rabotec'],'supervisor-BLOJ':['BLOJ supervisor','BLOJ'],'supervisor-AKL':['AKL supervisor','AKL'],admin:['App admin','']};
+let demo=!!NM&&!RP.connected(),as='asanko',page='live',conF='',tcon='',day='',today=ymd(Date.now()),A=null,B=null,stopA=null,stopB=null,link='wait',R=null,rq=0,tt=0;
+const DDAY='2026-12-21',D0=+new Date(2026,11,21),DM={fixes:{Rabotec:[],BLOJ:[],AKL:[]},signs:{Rabotec:{},BLOJ:{},AKL:{}}},t0=Date.now();
+const now=()=>demo?D0+750*6e4+(Date.now()-t0):Date.now();
+const role=()=>demo?as.split('-')[0]:RP.me()?.role||'',mine=()=>demo?ROLES[as][1]:RP.con(),sup=c=>role()==='supervisor'&&mine()===c;
+const cons=()=>mine()?[mine()]:CONS,PAGES=()=>[['live','Live'],['sheets','Tally sheets'],['reports','Reports'],...(['admin','geology','supervisor'].includes(role())?[['setup','Setup']]:[])];
+// ---- example day, from the three contractors' own sheets
+const exDay=upto=>({shifts:Object.fromEntries(CONS.map(c=>{const[site,mat,units,clerk]=NM.EXI[c],T=roster(c);let id=1;return['ex'+c,{con:c,site,mat,units,clerk,date:DDAY,ended:upto>1000,stops:[],log:[],trips:NM.EX[c].split('\n').flatMap((r,i)=>r.split(' ').map(x=>{let[h,m]=x.split(':').map(Number);if(h<6)h+=12;return{id:id++,no:T[i].no,driver:T[i].driver,mat,t:D0+(h*60+m)*6e4}})).filter(x=>x.t<=D0+upto*6e4)}]})),fixes:Object.fromEntries(CONS.map(c=>[c,DM.fixes[c].filter(f=>f.kind!=='add'||f.t<=D0+upto*6e4)])),signs:DM.signs});
+const WEEK=NM?.WEEK||[];
+const DS={materials:Object.fromEntries(Object.entries(MATS).flatMap(([site,a])=>a.map(m=>[m,{site,open:{Rabotec:m==='AB6',BLOJ:m==='AB6',AKL:m==='EMLG10A'}}]))),trucks:NM?Object.fromEntries(CONS.map(c=>[c,Object.fromEntries(roster(c).map(t=>[t.no,{driver:t.driver}]))])):{}};
+const SETS=()=>demo?DS:RP.set();
+const crews=x=>!x?[]:cons().map(c=>[c,Object.entries(x.shifts).filter(([,s])=>s.con===c).map(([key,s])=>({...s,key}))]).filter(([c,p])=>p.length||(x.fixes[c]||[]).length).map(([c,p])=>crew(c,p.length?p:[{key:'none',con:c,mat:'',trips:[]}],x.fixes[c]||[]));
+const dayX=d=>demo?(d===DDAY?exDay(1080):null):d===today?A:B;
+const nice=(d,o={weekday:'long',day:'numeric',month:'long',year:'numeric'})=>new Date(d+'T12:00').toLocaleDateString('en-GB',o);
+// ---- dialogs and messages
+const open=h=>{$('db').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()},close=()=>$('dlg').close(),say=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,6000)};
+$('dx').onclick=close;
+const act=(b,f)=>async()=>{const e=$('de');e.hidden=true;$(b).disabled=true;try{await f()}catch(x){e.textContent=x.code==='unavailable'?'No internet connection. Try again.':x.code==='invalid_argument'?'This was refused. The day may have been signed off.':x.message;e.hidden=false}if($(b))$(b).disabled=false},go=(i,l)=>`<p class="err" id="de" hidden style="margin-top:12px"></p><button class="main" id="${i}" style="margin-top:18px;width:100%">${l}</button>`;
+// ---- drawing
+function draw(){
+  const off=!demo&&!RP.me();$('gate').hidden=!off;$('gBtn').textContent=RP.connected()?'Sign in':'Connect this computer';
+  if(!PAGES().some(p=>p[0]===page))page='live';
+  $('nav').innerHTML=off?'':PAGES().map(([k,l])=>`<button data-p="${k}"${k===page?' aria-current="page"':''}>${l}</button>`).join('');
+  for(const p of['live','sheets','reports','setup'])$(p).hidden=off||p!==page;
+  $('as').hidden=!demo;$('acct').hidden=demo||off;$('who').textContent=demo?'Viewing as':off?'':RP.me().name+', '+(RP.me().con?RP.me().con+' supervisor':{admin:'app admin',asanko:'Asanko management',geology:'Asanko geology',clerk:'tally clerk'}[role()]);
+  $('total').textContent='';$('sub').textContent='';
+  if(off){$('note').textContent='';return}
+  $('note').textContent=demo?'Example with real figures from the 15 to 21 December sheets. Nothing you change here is saved.':link==='late'?'Can’t reach the live entries right now. This may be out of date.':link==='wait'?'Connecting…':'';
+  ({live:drawLive,sheets:drawSheets,reports:drawReports,setup:drawSetup})[page]()}
+function drawLive(){
+  const K=crews(demo?exDay(750):A),N=now(),all=K.flatMap(k=>k.L.map(x=>({...x,con:k.con}))).sort((a,b)=>b.t-a.t);
+  $('total').textContent=all.length;$('sub').textContent=nice(demo?DDAY:today)+', '+tm(N);
+  const hr=t=>{const d=new Date(t);return d.getHours()+d.getMinutes()/60},lo=Math.min(6,...all.map(x=>Math.floor(hr(x.t)))),hi=Math.max(lo+4,Math.ceil(hr(N)+.01)),X=t=>(hr(t)-lo)/(hi-lo)*1000,H=h=>(Math.floor(h)%12||12)+(h%1?':'+String(Math.round(h%1*60)).padStart(2,'0'):'')+(h%24<12?' am':' pm');
+  $('lanes').innerHTML=K.map(k=>{const run=new Set(k.L.map(t=>t.no)),shop=k.trucks.filter(t=>t.shop).length,on=k.trucks.filter(t=>run.has(t.no)&&!t.shop).length;
+    return `<div class="lane"><div><h2>${esc(k.con)}</h2><p>${esc(k.site)}</p></div><div class="num n">${k.L.length}</div><svg viewBox="0 0 1000 64" preserveAspectRatio="none" role="img" aria-label="Each line is one departure">${k.stops.map(q=>`<rect x="${X(q.a)}" width="${Math.max(3,X(q.b||N)-X(q.a))}" height="64" fill="var(--stop)" opacity=".35"/>`).join('')}<path d="${k.L.map(t=>`M${X(t.t).toFixed(1)} 9V55`).join('')}" stroke="var(--pen)" stroke-width="1.4" vector-effect="non-scaling-stroke" fill="none"/></svg><div class="axis"><span>${H(lo)}</span><span>${H((lo+hi)/2)}</span><span>${H(hi)}</span></div>
+    ${k.ph.filter(p=>p.key!=='none').map(p=>{const P=k.L.filter(x=>x.p===p.key),l=P.at(-1),s=(p.stops||[]).find(q=>!q.b),gap=l?(N-l.t)/6e4:0,h=matCount(P);return `<div class="ph"><b>${esc(p.mat)}</b><span>${esc(p.clerk||'Clerk not named')}<br>${s?`<span class="bad">Stopped: ${esc(s.why)}, ${esc(dur(N-s.a))}</span>`:p.ended?'Sheet ended':gap>=20?`<span class="bad">No truck for ${esc(dur(N-l.t))}</span>`:l?`Last: <b>${esc(pid(k.con,l.no))}</b> at ${tm(l.t)}`:'No trips yet'}</span><span>${h.length>1?h.map(x=>esc(x.join(' '))).join('<br>'):P.length}</span></div>`}).join('')}
+    <div class="k"><span class="mute">${on} truck${on===1?'':'s'} running${shop?`, ${shop} in workshop`:''}</span><button data-open="${k.con}">Tally sheets</button></div></div>`}).join('')||'<p style="padding:30px 0">No sheet is open yet. When a clerk opens one, it appears here.</p>';
+  $('feed').innerHTML='<thead><tr><th>Time</th><th>Truck</th><th>Driver</th><th>Material</th></tr></thead><tbody>'+(all.slice(0,14).map(t=>`<tr><td class="p">${tm(t.t)}</td><td><b>${esc(pid(t.con,t.no))}</b></td><td>${esc(t.driver)}</td><td>${esc(t.mat)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">None yet.</td></tr>')+'</tbody>';
+  $('mats').innerHTML=bars(matCount(all));
+  const li=(c,t)=>`<div class="li"><div><b>${esc(c)}</b> ${esc(t)}</div></div>`;
+  $('lStops').innerHTML=K.flatMap(k=>[...k.stops.map(q=>li(k.con,stopText(q))),...k.L.filter(t=>t.ore).map(t=>li(k.con,`${pid(k.con,t.no)} broke down with ore${t.ore===true?'':' at '+t.ore}, not yet weighed`))]).join('')||'<p class="mute">None recorded.</p>';
+}
+const bars=m=>{m=m.slice().sort((a,b)=>b[1]-a[1]);const M=Math.max(1,...m.map(x=>x[1]));return m.map(([k,n])=>`<div class="bar"><span>${esc(k)}</span><span><i style="width:${n/M*100}%"></i></span><b class="num">${n.toLocaleString('en-GB')}</b></div>`).join('')||'<p class="mute">None yet.</p>'};
+const exportOpt=(c,s)=>({site:m=>siteOf(m),id:pid,stop:stopText,clerk:'',sig:[],sign:s});
+function drawSheets(){
+  const c=mine()||conF||'Rabotec',x=dayX(day),K=crews(x).find(k=>k.con===c),s=x?.signs[c]?.now,on=s?.on,ed=sup(c)&&!on;
+  if(document.activeElement!==$('day'))$('day').value=day;$('cons').innerHTML=mine()?'':CONS.map(k=>`<button class="chip" data-con="${k}" aria-pressed="${k===c}">${k}</button>`).join('');
+  $('pdf').disabled=$('xls').disabled=!K;$('sub').textContent=nice(day);$('total').textContent=K?K.L.length:'';
+  if(!K){$('sheetBody').innerHTML=`<p style="padding:30px 0">${!x&&!demo?'Loading…':`${c} has no tally sheet for this day.`}</p>`;return}
+  const openS=K.ph.filter(p=>!p.ended&&p.key!=='none');
+  $('sheetBody').innerHTML=`<div class="sign${on?' on':''}"><div>${on?`<b>Signed off by ${esc(s.name)}</b><br>${new Date(s.at).toLocaleDateString('en-GB',{day:'numeric',month:'long'})} at ${tm(s.at)}, ${s.total} trips. The day is locked.`:`<b>Not signed off yet</b><br>${s?`Reopened by ${esc(s.name)}: ${esc(s.reason)}. `:''}${sup(c)?'Tap any time to correct it. Sign off when the figures are right.':`Only ${c}’s supervisor can correct or sign off this day.`}`}</div>${sup(c)?(on?'<button id="reo">Reopen</button>':`<button id="add">Add a missed trip</button><button class="main" id="sgn">Sign off ${K.L.length} trips</button>`):''}</div>
+  ${sheets(c,K.L,t=>ed?`<button class="${t.fixed?'fx':''}" data-t="${esc(t.p)}|${esc(t.id)}" aria-label="Correct ${esc(pid(c,t.no))} at ${tm(t.t)}">${tm(t.t,false)}</button>`:t.fixed?`<u>${tm(t.t,false)}</u>`:`<span>${tm(t.t,false)}</span>`)}
+  <div class="two" style="margin-top:28px"><div><h2>Corrections</h2>${K.log.map(l=>`<div class="li"><div>${esc(l)}</div></div>`).reverse().join('')||'<p class="mute" style="margin-top:8px">None made.</p>'}</div><div><h2>Stoppages</h2>${K.stops.map(q=>`<div class="li"><div>${esc(stopText(q))}</div></div>`).join('')||'<p class="mute" style="margin-top:8px">None recorded.</p>'}</div></div>`;
+  if($('add'))$('add').onclick=()=>fixDlg(K,null);if($('sgn'))$('sgn').onclick=()=>signDlg(K,openS);
+  if($('reo'))$('reo').onclick=()=>{open(`<h2>Reopen ${esc(nice(day,{day:'numeric',month:'long'}))}?</h2><p style="margin-top:8px">Clerks can send trips again, and you can make corrections. You will need to sign off again.</p><label for="rr">Reason</label><input id="rr">${go('ok','Reopen the day')}`);$('ok').onclick=act('ok',async()=>{const r=$('rr').value.trim();if(r.length<3)throw Error('Give a reason.');await doSign(c,false,{reason:r});close();say('The day is open again')})};
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>fixDlg(K,K.L.find(t=>t.p+'|'+t.id===b.dataset.t)));
+}
+function fixDlg(K,x){
+  const c=K.con,mats=[...new Set([...K.L.map(t=>t.mat),...Object.values(MATS).flat(),...Object.keys(SETS().materials||{})])],T=[...new Set([...K.trucks.map(t=>t.no),...Object.keys(SETS().trucks?.[c]||{})])].sort((a,b)=>a-b),dr=[...new Set(K.trucks.map(t=>t.driver).filter(Boolean))].sort();
+  open(`<h2>${x?`${esc(pid(c,x.no))} at ${tm(x.t)}`:'Add a missed trip'}</h2><label for="ft">Departure time</label><input type="time" id="ft" value="${x?hm(x.t):''}"><label for="fn">Truck</label><select id="fn">${T.map(n=>`<option${n===x?.no?' selected':''}>${esc(n)}</option>`).join('')}</select><label for="fd">Driver</label><input id="fd" list="fl" value="${esc(x?.driver||'')}"><datalist id="fl">${dr.map(d=>`<option value="${esc(d)}">`).join('')}</datalist><label for="fm">Material</label><select id="fm">${mats.map(m=>`<option${m===(x?.mat||K.ph[0].mat)?' selected':''}>${esc(m)}</option>`).join('')}</select><label for="fr">Reason</label><select id="fr"><option value="">Choose a reason</option><option>Missed at the time</option><option>Wrong truck tapped</option><option>Wrong time</option><option>Wrong driver or material</option><option>Recorded twice</option></select>${go('ok',x?'Save correction':'Add trip')}${x?'<button id="del" style="margin-top:10px;width:100%">Remove this trip</button>':''}`);
+  if(!x){const f=()=>$('fd').value=K.trucks.find(t=>t.no===$('fn').value)?.driver||SETS().trucks?.[c]?.[$('fn').value]?.driver||'';f();$('fn').onchange=f}
+  const why=()=>{const r=$('fr').value;if(!r)throw Error('Choose a reason.');return r};
+  $('ok').onclick=act('ok',async()=>{const reason=why(),v=$('ft').value;if(!v)throw Error('Enter the departure time.');const[h,m]=v.split(':'),t=x&&hm(x.t)===v?x.t:+new Date(day+'T00:00').setHours(+h,+m,0,0);if(t>(demo?D0+1080*6e4:Date.now()))throw Error('That time has not happened yet.');
+    const n={no:$('fn').value,driver:$('fd').value.trim(),mat:$('fm').value,t};if(x&&n.no===x.no&&n.driver===x.driver&&n.mat===x.mat&&t===x.t)throw Error('Nothing has changed.');
+    await doFix(c,x?{kind:'edit',sheet:x.p,trip:String(x.id),...n,reason,text:`${pid(c,x.no)}: ${tm(x.t)}, ${x.driver}, ${x.mat} changed to ${pid(c,n.no)}, ${tm(t)}, ${n.driver}, ${n.mat}.`}:{kind:'add',...n,reason,text:`${pid(c,n.no)}: trip at ${tm(t)}, ${n.driver}, ${n.mat} added.`});close();say('Saved. The clerk’s own entry is kept in the record.')});
+  if(x)$('del').onclick=act('del',async()=>{const reason=why();await doFix(c,{kind:'remove',sheet:x.p,trip:String(x.id),reason,text:`${pid(c,x.no)}: trip at ${tm(x.t)}, ${x.driver}, ${x.mat} removed.`});close();say('Trip removed. The clerk’s own entry is kept in the record.')});
+}
+function signDlg(K,openS){const m=matCount(K.L),st=K.stops.filter(s=>!s.b).length;
+  open(`<h2>Sign off ${esc(nice(day,{day:'numeric',month:'long'}))}?</h2>${m.map(x=>`<div class="li"><div>${esc(x[0])}</div><b>${x[1]}</b></div>`).join('')}<div class="li"><div><b>Total trips</b></div><b>${K.L.length}</b></div>${openS.length?`<p class="bad" style="margin-top:10px">${openS.map(p=>esc(`${p.clerk||'A clerk'}’s ${p.mat} sheet is still open`)).join('. ')}. Trips recorded after you sign off will not be accepted.</p>`:''}<p style="margin-top:10px">This locks the day for ${esc(K.con)}. You can reopen it with a reason.</p>${go('ok','Sign off')}`);
+  $('ok').onclick=act('ok',async()=>{await doSign(K.con,true,{total:K.L.length,mats:Object.fromEntries(m)});close();say(`${K.con} signed off`)})}
+async function doFix(c,f){if(demo){DM.fixes[c].push({...f,id:'f'+Date.now(),name:'Example supervisor',at:Date.now()});draw()}else{await RP.fix(c,day,f);stopB?.again?.()}}
+async function doSign(c,on,x){if(demo){DM.signs[c]={now:{on,name:'Example supervisor',at:D0+1065*6e4,...x}};draw()}else{await RP.sign(c,day,on,x);stopB?.again?.()}}
+const doExport=k=>{const c=mine()||conF||'Rabotec',x=dayX(day),K=crews(x).find(k=>k.con===c);if(K)RP.export(k,K,day,exportOpt(c,x.signs[c]?.now))};
+$('pdf').onclick=()=>doExport('pdf');$('xls').onclick=()=>doExport('xls');
+// ---- reports
+const plus=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return ymd(x)};
+async function loadReports(){
+  const a=$('from').value,b=$('to').value,my=++rq;if(!a||!b||a>b)return;let rows=[];
+  if(demo){rows=WEEK.map(([date,v])=>({date,v:Object.fromEntries(cons().map(c=>[c,{mats:v[c],n:Object.values(v[c]).reduce((p,q)=>p+q,0)}]))}));rows.push({date:DDAY,v:Object.fromEntries(crews(exDay(1080)).map(k=>[k.con,{mats:Object.fromEntries(matCount(k.L)),n:k.L.length,on:DM.signs[k.con].now?.on,L:k.L}]))});rows=rows.filter(r=>r.date>=a&&r.date<=b)}
+  else{R=null;drawReports();try{const got=await Promise.all(cons().map(c=>RP.range(c,a,b))),by={};got.forEach(g=>Object.entries(g).forEach(([d,x])=>crews(x).forEach(k=>(by[d]??={})[k.con]={mats:Object.fromEntries(matCount(k.L)),n:k.L.length,on:x.signs[k.con]?.now?.on,L:k.L})));rows=Object.keys(by).sort().map(date=>({date,v:by[date]}))}catch(e){if(my===rq){R={err:1,rows:[]};drawReports()}return}}
+  if(my!==rq)return;R={a,b,rows};drawReports()}
+function drawReports(){
+  if(!$('from').value){const e=demo?DDAY:today;$('to').value=e;$('from').value=plus(e,-6);return loadReports()}
+  const cs=cons(),rows=R?.rows||[],sum=(r,c)=>r.v[c]?.n||0,tot=r=>cs.reduce((a,c)=>a+sum(r,c),0),T=rows.reduce((a,r)=>a+tot(r),0),sh=d=>nice(d,{day:'numeric',month:'short'});
+  $('rHead').textContent=!R?'Loading…':R.err?'Could not load. Check the internet and try again.':T?`${T.toLocaleString('en-GB')} trips from ${sh(R.a)} to ${sh(R.b)}`:'No trips in these dates';
+  $('sub').textContent=mine()||'All contractors';$('total').textContent='';
+  $('key').innerHTML=cs.length>1?cs.map(c=>`<span><i style="background:${COL[c]}"></i>${c}</span>`).join(''):'';
+  const mx=Math.max(1,...rows.map(tot)),st=[10,20,50,100,200,500,1000].find(s=>mx/s<=5)||2000,top=Math.ceil(mx/st)*st,best=Math.max(...rows.map(tot)),many=rows.length>16;
+  $('y').innerHTML=[...Array(top/st+1).keys()].map(i=>`<span style="bottom:${i*st/top*100}%">${(i*st).toLocaleString('en-GB')}</span>`).join('');
+  $('cols').innerHTML=[...Array(top/st).keys()].map(i=>`<i style="bottom:${(i+1)*st/top*100}%"></i>`).join('')+rows.map((r,i)=>`<button class="col" data-c="${i}" aria-label="${esc(sh(r.date))}, ${tot(r)} trips">${tot(r)===best||rows.length<9?`<em>${tot(r)}</em>`:''}${cs.slice().reverse().filter(c=>sum(r,c)).map(c=>`<b style="height:calc(${sum(r,c)/top*100}% - 2px);background:${COL[c]}"></b>`).join('')}</button>`).join('');
+  $('xs').innerHTML=rows.map((r,i)=>`<span>${!many||i%Math.ceil(rows.length/8)===0?sh(r.date):''}</span>`).join('');
+  $('rTab').innerHTML=`<thead><tr><th>Day</th>${cs.map(c=>`<th class="r">${c}</th>`).join('')}${cs.length>1?'<th class="r">Total</th>':''}<th>Signed off</th></tr></thead><tbody>${rows.map(r=>`<tr><td><button data-day="${r.date}" style="min-height:36px;border:0;padding:4px 0;text-decoration:underline;background:none">${esc(nice(r.date,{weekday:'short',day:'numeric',month:'short'}))}</button></td>${cs.map(c=>`<td class="r">${sum(r,c)||''}</td>`).join('')}${cs.length>1?`<td class="r"><b>${tot(r)}</b></td>`:''}<td>${cs.filter(c=>r.v[c]?.on).join(', ')||'<span class="mute">No</span>'}</td></tr>`).join('')}<tr><td><b>Total</b></td>${cs.map(c=>`<td class="r"><b>${rows.reduce((a,r)=>a+sum(r,c),0).toLocaleString('en-GB')}</b></td>`).join('')}${cs.length>1?`<td class="r"><b>${T.toLocaleString('en-GB')}</b></td>`:''}<td></td></tr></tbody>`;
+  const m={};rows.forEach(r=>cs.forEach(c=>Object.entries(r.v[c]?.mats||{}).forEach(([k,n])=>m[k]=(m[k]||0)+n)));$('rMat').innerHTML=bars(Object.entries(m));
+}
+const tip=e=>{const b=e.target.closest?.('.col');if(!b||!R){$('tip').hidden=true;return}const r=R.rows[b.dataset.c],q=b.getBoundingClientRect();$('tip').innerHTML=`<b>${esc(nice(r.date,{weekday:'long',day:'numeric',month:'long'}))}</b>${cons().map(c=>r.v[c]?`<br>${c}: ${r.v[c].n} (${esc(Object.entries(r.v[c].mats).map(x=>x.join(' ')).join(', '))})`:'').join('')}`;$('tip').hidden=false;const w=$('tip').offsetWidth;$('tip').style.left=Math.max(8,Math.min(innerWidth-w-8,q.left+q.width/2-w/2))+'px';$('tip').style.top=Math.max(8,q.top-$('tip').offsetHeight+20)+'px'};
+$('cols').onmouseover=tip;$('cols').onmouseleave=tip;$('cols').addEventListener('focusin',tip);$('cols').addEventListener('focusout',()=>$('tip').hidden=true);
+$('rxls').onclick=()=>{if(!R?.rows.length)return;const D=d=>{const[y,m,k]=d.split('-').map(Number);return{date:Date.UTC(y,m-1,k)/864e5+25569}},f=R.rows.flatMap(r=>cons().flatMap(c=>Object.entries(r.v[c]?.mats||{}).map(([m,n])=>[D(r.date),c,siteOf(m),m,n,r.v[c].on?'Yes':'No']))),L=R.rows.flatMap(r=>cons().flatMap(c=>(r.v[c]?.L||[]).map(x=>{const d=new Date(x.t);return[D(r.date),c,x.mat,pid(c,x.no),x.driver,{time:(d.getHours()*60+d.getMinutes())/1440},x.clerk||'']})));
+  Android.file(`ROM pad trips ${R.a} to ${R.b}.xlsx`,'',RP.b64(RP.xlsx([{name:'Daily totals',w:[12,13,10,12,10,12],rows:[['Date','Contractor','Site','Material','Trips','Signed off'],...f,['Total','','','',{f:`SUM(E2:E${f.length+1})`,v:f.reduce((a,x)=>a+x[4],0)}]]},{name:'Trips',w:[12,13,12,14,24,12,18],rows:[['Date','Contractor','Material','Truck','Driver','Departed','Clerk'],...L]}])))};
+// ---- setup
+function drawSetup(){
+  const M=SETS().materials||{},canM=['admin','geology'].includes(role()),canT=['admin','supervisor'].includes(role());$('matBox').hidden=!canM;$('trBox').hidden=!canT;$('peBox').hidden=role()!=='admin';
+  $('matT').innerHTML=`<thead><tr><th>Material</th><th>Site</th>${CONS.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${Object.entries(M).sort((a,b)=>(a[1].site||'').localeCompare(b[1].site||'')||a[0].localeCompare(b[0],'en',{numeric:true})).map(([m,v])=>`<tr><td><b>${esc(m)}</b></td><td>${esc(v.site)}</td>${CONS.map(c=>`<td><input type="checkbox" data-m="${esc(m)}" data-k="${c}" ${v.open?.[c]?'checked':''} aria-label="${esc(m)} open to ${c}" style="width:24px;height:24px;min-height:0;accent-color:var(--pen)"></td>`).join('')}</tr>`).join('')}</tbody>`;
+  const c=mine()||tcon||'Rabotec',T=SETS().trucks?.[c]||{};$('tcons').innerHTML=mine()?'':CONS.map(k=>`<button class="chip" data-tc="${k}" aria-pressed="${k===c}">${k}</button>`).join('');
+  if(document.activeElement?.dataset?.drv)return;
+  $('trT').innerHTML=`<thead><tr><th>Truck</th><th>Usual driver</th><th></th></tr></thead><tbody>${Object.entries(T).filter(([,t])=>!t.off).sort((a,b)=>a[0]-b[0]).map(([n,t])=>`<tr><td><b>${esc(pid(c,n))}</b></td><td><input data-drv="${esc(n)}" value="${esc(t.driver||'')}" aria-label="Driver of ${esc(n)}" style="width:100%;min-width:150px"></td><td><button data-rm="${esc(n)}">Remove</button></td></tr>`).join('')||'<tr><td colspan="3" class="mute">No trucks yet.</td></tr>'}</tbody>`;
+}
+const bad=e=>say(e.code==='unavailable'?'No internet connection. That was not saved.':'You do not have access to change that.');
+async function putMat(m,v){if(demo)DS.materials[m]=v;else try{await RP.saveMat(m,v)}catch(e){bad(e)}draw()}
+async function putTruck(n,v){const c=mine()||tcon||'Rabotec';if(demo)DS.trucks[c][n]=v;else try{await RP.saveTruck(c,n,v)}catch(e){bad(e)}draw()}
+$('nAdd').onclick=()=>{const m=$('nm').value.trim().toUpperCase();if(!/^[A-Z0-9 -]{2,12}$/.test(m))return say('Enter a material ID, such as AB9.');$('nm').value='';putMat(m,{site:$('ns').value,open:{}})};
+$('tAdd').onclick=()=>{const n=$('tn').value.trim();if(!/^\d{1,6}$/.test(n))return say('Enter the truck number only, such as 124.');const d=$('td').value.trim();$('tn').value=$('td').value='';putTruck(n,{driver:d})};
+$('pe').onclick=()=>demo?say('In the real dashboard, the app admin adds people here.'):RP.people();
+function links(){if(demo)return say('In the real dashboard, the app admin copies the links here.');const u=location.href.split('#')[0]+'#c='+RP.code();open(`<h2>Links</h2><p style="margin-top:8px">Send the dashboard link to managers and supervisors. They still need a user name and password.</p><label for="l1">Dashboard link</label><textarea id="l1" rows="3" readonly>${esc(u)}</textarea><button id="c1" style="margin-top:8px">Copy link</button><label for="l2">Connection code for clerks’ phones</label><textarea id="l2" rows="3" readonly>${esc(RP.code())}</textarea><button id="c2" style="margin-top:8px">Copy code</button>`);for(const i of[1,2])$('c'+i).onclick=()=>{$('l'+i).select();navigator.clipboard?.writeText($('l'+i).value).then(()=>say('Copied'))}}
+$('ln').onclick=links;
+// ---- events
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.p){page=d.p;if(page==='reports')loadReports();draw();scrollTo(0,0)}else if(d.con){conF=d.con;draw()}else if(d.open){conF=d.open;page='sheets';setDay(demo?DDAY:today);scrollTo(0,0)}
+  else if(d.day){page='sheets';setDay(d.day);scrollTo(0,0)}else if(d.tc){tcon=d.tc;draw()}else if(d.rm)putTruck(d.rm,{...SETS().trucks[mine()||tcon||'Rabotec'][d.rm],off:true})
+  else if(d.span){const e=demo?DDAY:today;$('to').value=e;$('from').value=d.span==='m'?e.slice(0,8)+'01':plus(e,-6);loadReports()}});
+document.addEventListener('change',e=>{const d=e.target.dataset;if(d.m){const v=SETS().materials[d.m];putMat(d.m,{...v,open:{...v.open,[d.k]:e.target.checked}})}else if(d.drv)putTruck(d.drv,{driver:e.target.value.trim()})});
+$('day').onchange=()=>{if($('day').value)setDay($('day').value)};$('from').onchange=$('to').onchange=loadReports;
+$('as').innerHTML=Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');$('as').onchange=()=>{as=$('as').value;R=null;if(page==='reports')loadReports();draw()};
+function setDay(d){day=d;stopB?.();stopB=null;B=null;if(!demo&&RP.me()&&d!==today)stopB=RP.watchDay(d,x=>{B=x;fresh()});draw()}
+// other people's entries redraw the page, but not under a press or an open field
+let held=false,late=false;const fresh=()=>{const f=document.activeElement;if(held||f?.dataset?.drv)late=true;else draw()};
+addEventListener('pointerdown',()=>held=true,true);addEventListener('pointerup',()=>{held=false;if(late){late=false;setTimeout(draw,80)}},true);
+window.RPUI={open,close,say,links,setup(){if(page==='setup')fresh()},late(){link='late';fresh()},back(){},
+  attach(x){demo=!!NM&&!RP.connected();stopA?.();stopB?.();stopA=stopB=null;A=B=R=null;link='wait';if(x){today=ymd(Date.now());stopA=RP.watchDay(today,v=>{link='ok';A=v;fresh()});setDay(day&&day!==DDAY?day:today)}else draw()}};
+const c=location.hash.match(/^#c=([\w+/=]+)$/);if(c){if(RP.useCode(c[1]))demo=false;history.replaceState(null,'',location.pathname+location.search)}
+day=demo?DDAY:today;draw();RP.begin();
+setInterval(()=>{if(!demo&&ymd(Date.now())!==today)RPUI.attach(RP.link());else if(page==='live'&&!held&&!$('dlg').open)draw()},30000);
+}
+</script>
+</body>
+</html>

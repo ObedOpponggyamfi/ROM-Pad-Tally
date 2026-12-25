@@ -1,0 +1,54 @@
+{
+  "rules": {
+    "users": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && ((!root.child('users').exists() && auth.uid === $uid) || root.child('users').child(auth.uid).child('role').val() === 'admin')",
+        ".validate": "newData.child('name').isString() && newData.child('role').isString() && newData.child('role').val().matches(/^(admin|asanko|geology|supervisor|clerk|off)$/)"
+      }
+    },
+    "days": {
+      "$con": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'asanko' || root.child('users').child(auth.uid).child('role').val() === 'geology' || ((root.child('users').child(auth.uid).child('role').val() === 'supervisor' || root.child('users').child(auth.uid).child('role').val() === 'clerk') && root.child('users').child(auth.uid).child('con').val() === $con))",
+        "$date": {
+          "sheets": {
+            "$sheet": {
+              ".write": "auth != null && newData.exists() && root.child('days').child($con).child($date).child('sign').child('now').child('on').val() !== true && (root.child('users').child(auth.uid).child('role').val() === 'admin' || ((root.child('users').child(auth.uid).child('role').val() === 'clerk' || root.child('users').child(auth.uid).child('role').val() === 'supervisor') && root.child('users').child(auth.uid).child('con').val() === $con))"
+            }
+          },
+          "fixes": {
+            "$fix": {
+              ".write": "auth != null && !data.exists() && newData.exists() && root.child('days').child($con).child($date).child('sign').child('now').child('on').val() !== true && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && root.child('users').child(auth.uid).child('con').val() === $con",
+              ".validate": "newData.child('uid').val() === auth.uid && newData.child('reason').isString() && newData.child('reason').val().length > 2 && newData.child('kind').val().matches(/^(edit|remove|add)$/)"
+            }
+          },
+          "sign": {
+            "now": {
+              ".write": "auth != null && newData.exists() && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && root.child('users').child(auth.uid).child('con').val() === $con",
+              ".validate": "newData.child('uid').val() === auth.uid && newData.child('on').isBoolean()"
+            },
+            "log": {
+              "$entry": {
+                ".write": "auth != null && !data.exists() && newData.exists() && root.child('users').child(auth.uid).child('role').val() === 'supervisor' && root.child('users').child(auth.uid).child('con').val() === $con",
+                ".validate": "newData.child('uid').val() === auth.uid"
+              }
+            }
+          }
+        }
+      }
+    },
+    "setup": {
+      "materials": {
+        ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() !== null && root.child('users').child(auth.uid).child('role').val() !== 'off'",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'geology')"
+      },
+      "trucks": {
+        "$con": {
+          ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'asanko' || root.child('users').child(auth.uid).child('role').val() === 'geology' || ((root.child('users').child(auth.uid).child('role').val() === 'supervisor' || root.child('users').child(auth.uid).child('role').val() === 'clerk') && root.child('users').child(auth.uid).child('con').val() === $con))",
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (root.child('users').child(auth.uid).child('role').val() === 'supervisor' && root.child('users').child(auth.uid).child('con').val() === $con))"
+        }
+      }
+    }
+  }
+}

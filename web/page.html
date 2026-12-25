@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ROM pad dashboard</title>
+<!--SEARCH-->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--FONT-->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17120f);--ink:light-dark(#1b1410,#f7efe9);--soft:light-dark(#f3efec,#261e19);--line:light-dark(#d9d0ca,#43372f);--mute:light-dark(#65574e,#b9a99d);--earth:light-dark(#c4481c,#a63a14);--pen:light-dark(#1d3fb8,#9db4ff);--stop:light-dark(#a3122a,#ff9aa8);--c1:light-dark(#c4481c,#d8602f);--c2:light-dark(#1d3fb8,#7d97f5);--c3:light-dark(#8a7a00,#a8962a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Sofia Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0}h2{font-size:28px}h3{margin:18px 0 0;font-size:18px}p{margin:0}.mute{color:var(--mute)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:1.5px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}button:hover{border-color:var(--ink)}button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input,select,textarea{min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;font-size:16px}dialog :is(input,select,textarea){width:100%}
+label{display:block;font-weight:600;margin-top:12px}:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.chip[aria-pressed=true]{background:var(--pen);border-color:var(--pen);color:var(--bg)}[hidden]{display:none!important}
+.bad,.err{color:var(--stop);font-weight:700}.li{display:flex;gap:12px;align-items:center;border-top:1.5px solid var(--line);padding:10px 0}.li>div{flex:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--earth);color:#fff}
+header .in,main{max-width:1360px;margin:auto;padding-inline:clamp(16px,2.5vw,36px)}
+header .top{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;padding-top:14px}
+header h1{font-size:28px;margin-right:auto}
+#total{font-size:64px;line-height:.85}
+header .who{display:flex;gap:10px;align-items:center;font-size:15px}header .who button,header .who select{background:#fff;color:#1b1410;border-color:#fff}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:12px}
+nav button{flex:none;background:none;border:0;border-radius:8px 8px 0 0;color:#fff;min-height:48px;padding:8px 18px}nav button[aria-current=page]{background:var(--bg);color:var(--ink)}
+main{padding-block:22px 80px}
+</style>
+<header><div class="in"><div class="top"><div style="margin-right:auto"><h1 id="title">ROM pad dashboard</h1><p id="sub"></p></div><div class="who"><span id="who"></span><select id="as" aria-label="Viewing as" hidden></select><button data-acct="1" id="acct" hidden>Account</button></div><div class="num" id="total"></div></div><nav id="nav" aria-label="Pages"></nav></div></header>
+<main>
+<p id="note" class="mute" role="status" style="margin-bottom:14px"></p>
+<section id="gate" hidden style="max-width:520px"><h2>Haulage from Abore and Esaase, live</h2><p style="margin:12px 0 20px">Sign in with the user name your app admin gave you.</p><button class="main" data-acct="1" id="gBtn">Sign in</button></section>
+
+<style>
+#lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0 40px}
+.lane{display:grid;grid-template-columns:1fr auto;align-content:start;gap:2px 12px;padding-bottom:26px}
+.lane .n{font-size:84px;line-height:.8;text-align:right}.lane h2{font-size:32px}
+.lane svg{grid-column:1/-1;width:100%;height:64px;margin-top:12px;background:var(--soft);border-radius:4px;display:block}
+.axis{grid-column:1/-1;display:flex;justify-content:space-between;font-size:13px;color:var(--mute);padding:3px 0 6px}
+.ph{grid-column:1/-1;display:grid;grid-template-columns:92px 1fr auto;gap:10px;border-top:1.5px solid var(--line);padding:9px 0}
+.lane .k{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1.5px solid var(--line);padding-top:10px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:30px 48px;margin-top:12px}
+table{border-collapse:collapse;font-size:15px;width:100%}th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:left;white-space:nowrap}th{color:var(--mute);font-weight:600}td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}td.p{color:var(--pen);font-weight:600}
+.sheet,.scroll{overflow-x:auto}.sheet td.p{padding:0}.sheet td.p>*{display:block;padding:7px 9px}.sheet td.p button{min-height:36px;border:0;border-radius:4px;background:none;color:var(--pen);width:100%;text-align:left}.sheet td.p button:hover{background:var(--pen);color:var(--bg)}.sheet td.p button.fx{text-decoration:underline wavy}
+</style>
+<section id="live" hidden><div id="lanes"></div><div class="two"><div><h2>Latest departures</h2><div class="scroll"><table id="feed" style="margin-top:8px"></table></div></div><div><h2>Trips by material</h2><div id="mats" style="margin-top:8px"></div><h2 style="margin-top:30px">Stoppages and breakdowns</h2><div id="lStops" style="margin-top:8px"></div></div></div></section>
+
+<style>
+.sign{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;background:var(--soft);border-radius:10px;padding:14px 18px;margin:18px 0 4px}.sign>div{flex:1 1 280px}.sign.on{background:var(--ink);color:var(--bg)}.sign.on button{background:var(--bg);color:var(--ink);border-color:var(--bg)}
+</style>
+<section id="sheets" hidden><div class="row"><input type="date" id="day" aria-label="Day"><div class="row" id="cons" role="group" aria-label="Contractor"></div><span style="flex:1"></span><button id="pdf">Print or save PDF</button><button id="xls">Excel file</button></div><div id="sheetBody"></div></section>
+
+<style>
+.plot{display:grid;grid-template-columns:44px 1fr;gap:0 8px;margin-top:14px}
+.y{position:relative;height:280px;font-size:13px;color:var(--mute)}.y span{position:absolute;right:0;transform:translateY(50%)}
+.cols{position:relative;height:280px;display:flex;align-items:flex-end;justify-content:space-around;border-bottom:1px solid var(--mute)}
+.cols>i{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+.col{position:relative;flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;border:0;background:none;padding:0;border-radius:0;min-height:0}
+.col b{display:block;width:min(24px,70%)}.col b:first-of-type{border-radius:4px 4px 0 0}.col:hover{background:var(--soft)}
+.col em{font-style:normal;font-size:14px;font-weight:700}
+.xs{grid-column:2;display:flex;justify-content:space-around;font-size:13px;color:var(--mute);padding-top:6px}.xs span{flex:1;text-align:center}
+.key{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px;font-size:15px}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:10px 14px;font-size:15px}
+.bar{display:grid;grid-template-columns:92px 1fr 60px;gap:10px;align-items:center;padding:5px 0}.bar i{display:block;height:20px;background:var(--earth);border-radius:0 4px 4px 0;min-width:2px}.bar b{text-align:right;font-size:18px}
+</style>
+<section id="reports" hidden><div class="row"><label for="from" style="margin:0">From</label><input type="date" id="from"><label for="to" style="margin:0">to</label><input type="date" id="to"><button data-span="7">Last 7 days</button><button data-span="m">This month</button><span style="flex:1"></span><button id="rxls">Excel file</button></div>
+<h2 id="rHead" style="margin-top:24px"></h2><div class="key" id="key"></div><div class="plot"><div class="y" id="y"></div><div class="cols" id="cols"></div><div class="xs" id="xs"></div></div>
+<div class="two" style="margin-top:34px"><div class="scroll"><h2>Day by day</h2><table id="rTab" style="margin-top:8px"></table></div><div><h2>By material</h2><div id="rMat" style="margin-top:8px"></div></div></div></section>
+
+<section id="setup" hidden><div class="two" style="margin-top:0"><div id="matBox"><h2>Stockpiles open now</h2><p class="mute" style="margin:6px 0 10px">Clerks can choose only the materials ticked for their contractor.</p><div class="scroll"><table id="matT"></table></div><div class="row" style="margin-top:12px"><input id="nm" placeholder="New material ID" aria-label="New material ID" style="width:180px"><select id="ns" aria-label="Site"><option>Abore</option><option>Esaase</option></select><button id="nAdd">Add material</button></div></div>
+<div><div id="trBox"><h2>Trucks and drivers</h2><p class="mute" style="margin:6px 0 10px">Changes reach the phones when a clerk opens the next sheet.</p><div class="row" id="tcons" role="group" aria-label="Contractor"></div><div class="scroll"><table id="trT" style="margin-top:8px"></table></div><div class="row" style="margin-top:12px"><input id="tn" inputmode="numeric" placeholder="Truck number" aria-label="Truck number" style="width:150px"><input id="td" placeholder="Driver" aria-label="Driver" style="width:200px"><button id="tAdd">Add truck</button></div></div>
+<div id="peBox" style="margin-top:34px"><h2>People and links</h2><div class="row" style="margin-top:12px"><button class="main" id="pe">People and access</button><button id="ln">Links for phones and computers</button></div></div></div></div></section>
+</main>
+<div id="tip" hidden></div>
+<style>
+dialog{border:0;border-radius:14px;padding:22px;width:min(480px,calc(100vw - 24px));max-height:88vh;overflow:auto;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#000a}dialog h2{padding-right:50px}.x{position:absolute;top:10px;right:10px;width:44px;padding:0;border:0;font-size:24px}
+#toast{position:fixed;left:16px;right:16px;bottom:20px;max-width:520px;margin:auto;background:var(--ink);color:var(--bg);border-radius:10px;padding:14px 18px;font-weight:600;z-index:10}
+</style>
+<dialog id="dlg"><button class="x" id="dx" aria-label="Close">×</button><div id="db"></div></dialog><div id="toast" role="status" hidden></div>
+<!--SCRIPTS-->
+<script>
+{
+const $=i=>document.getElementById(i),NM=window.NAMES,LS=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){}};
+const COL={Rabotec:'var(--c1)',BLOJ:'var(--c2)',AKL:'var(--c3)'},ROLES={asanko:['Asanko management',''],geology:['Asanko geology',''],'supervisor-Rabotec':['Rabotec supervisor','Rabotec'],'supervisor-BLOJ':['BLOJ supervisor','BLOJ'],'supervisor-AKL':['AKL supervisor','AKL'],admin:['App admin','']};
+let demo=!!NM&&!RP.connected(),as='asanko',page='live',conF='',tcon='',day='',today=ymd(Date.now()),A=null,B=null,stopA=null,stopB=null,link='wait',R=null,rq=0,tt=0;
+const DDAY='2026-12-21',D0=+new Date(2026,11,21),DM={fixes:{Rabotec:[],BLOJ:[],AKL:[]},signs:{Rabotec:{},BLOJ:{},AKL:{}}},t0=Date.now();
+const now=()=>demo?D0+750*6e4+(Date.now()-t0):Date.now();
+const role=()=>demo?as.split('-')[0]:RP.me()?.role||'',mine=()=>demo?ROLES[as][1]:RP.con(),sup=c=>role()==='supervisor'&&mine()===c;
+const cons=()=>mine()?[mine()]:CONS,PAGES=()=>[['live','Live'],['sheets','Tally sheets'],['reports','Reports'],...(['admin','geology','supervisor'].includes(role())?[['setup','Setup']]:[])];
+// ---- example day, from the three contractors' own sheets
+const exDay=upto=>({shifts:Object.fromEntries(CONS.map(c=>{const[site,mat,units,clerk]=NM.EXI[c],T=roster(c);let id=1;return['ex'+c,{con:c,site,mat,units,clerk,date:DDAY,ended:upto>1000,stops:[],log:[],trips:NM.EX[c].split('\n').flatMap((r,i)=>r.split(' ').map(x=>{let[h,m]=x.split(':').map(Number);if(h<6)h+=12;return{id:id++,no:T[i].no,driver:T[i].driver,mat,t:D0+(h*60+m)*6e4}})).filter(x=>x.t<=D0+upto*6e4)}]})),fixes:Object.fromEntries(CONS.map(c=>[c,DM.fixes[c].filter(f=>f.kind!=='add'||f.t<=D0+upto*6e4)])),signs:DM.signs});
+const WEEK=NM?.WEEK||[];
+const DS={materials:Object.fromEntries(Object.entries(MATS).flatMap(([site,a])=>a.map(m=>[m,{site,open:{Rabotec:m==='AB6',BLOJ:m==='AB6',AKL:m==='EMLG10A'}}]))),trucks:NM?Object.fromEntries(CONS.map(c=>[c,Object.fromEntries(roster(c).map(t=>[t.no,{driver:t.driver}]))])):{}};
+const SETS=()=>demo?DS:RP.set();
+const crews=x=>!x?[]:cons().map(c=>[c,Object.entries(x.shifts).filter(([,s])=>s.con===c).map(([key,s])=>({...s,key}))]).filter(([c,p])=>p.length||(x.fixes[c]||[]).length).map(([c,p])=>crew(c,p.length?p:[{key:'none',con:c,mat:'',trips:[]}],x.fixes[c]||[]));
+const dayX=d=>demo?(d===DDAY?exDay(1080):null):d===today?A:B;
+const nice=(d,o={weekday:'long',day:'numeric',month:'long',year:'numeric'})=>new Date(d+'T12:00').toLocaleDateString('en-GB',o);
+// ---- dialogs and messages
+const open=h=>{$('db').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()},close=()=>$('dlg').close(),say=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,6000)};
+$('dx').onclick=close;
+const act=(b,f)=>async()=>{const e=$('de');e.hidden=true;$(b).disabled=true;try{await f()}catch(x){e.textContent=x.code==='unavailable'?'No internet connection. Try again.':x.code==='invalid_argument'?'This was refused. The day may have been signed off.':x.message;e.hidden=false}if($(b))$(b).disabled=false},go=(i,l)=>`<p class="err" id="de" hidden style="margin-top:12px"></p><button class="main" id="${i}" style="margin-top:18px;width:100%">${l}</button>`;
+// ---- drawing
+function draw(){
+  const off=!demo&&!RP.me();$('gate').hidden=!off;$('gBtn').textContent=RP.connected()?'Sign in':'Connect this computer';
+  if(!PAGES().some(p=>p[0]===page))page='live';
+  $('nav').innerHTML=off?'':PAGES().map(([k,l])=>`<button data-p="${k}"${k===page?' aria-current="page"':''}>${l}</button>`).join('');
+  for(const p of['live','sheets','reports','setup'])$(p).hidden=off||p!==page;
+  $('as').hidden=!demo;$('acct').hidden=demo||off;$('who').textContent=demo?'Viewing as':off?'':RP.me().name+', '+(RP.me().con?RP.me().con+' supervisor':{admin:'app admin',asanko:'Asanko management',geology:'Asanko geology',clerk:'tally clerk'}[role()]);
+  $('total').textContent='';$('sub').textContent='';
+  if(off){$('note').textContent='';return}
+  $('note').textContent=demo?'Example with real figures from the 15 to 21 December sheets. Nothing you change here is saved.':link==='late'?'Can’t reach the live entries right now. This may be out of date.':link==='wait'?'Connecting…':'';
+  ({live:drawLive,sheets:drawSheets,reports:drawReports,setup:drawSetup})[page]()}
+function drawLive(){
+  const K=crews(demo?exDay(750):A),N=now(),all=K.flatMap(k=>k.L.map(x=>({...x,con:k.con}))).sort((a,b)=>b.t-a.t);
+  $('total').textContent=all.length;$('sub').textContent=nice(demo?DDAY:today)+', '+tm(N);
+  const hr=t=>{const d=new Date(t);return d.getHours()+d.getMinutes()/60},lo=Math.min(6,...all.map(x=>Math.floor(hr(x.t)))),hi=Math.max(lo+4,Math.ceil(hr(N)+.01)),X=t=>(hr(t)-lo)/(hi-lo)*1000,H=h=>(Math.floor(h)%12||12)+(h%1?':'+String(Math.round(h%1*60)).padStart(2,'0'):'')+(h%24<12?' am':' pm');
+  $('lanes').innerHTML=K.map(k=>{const run=new Set(k.L.map(t=>t.no)),shop=k.trucks.filter(t=>t.shop).length,on=k.trucks.filter(t=>run.has(t.no)&&!t.shop).length;
+    return `<div class="lane"><div><h2>${esc(k.con)}</h2><p>${esc(k.site)}</p></div><div class="num n">${k.L.length}</div><svg viewBox="0 0 1000 64" preserveAspectRatio="none" role="img" aria-label="Each line is one departure">${k.stops.map(q=>`<rect x="${X(q.a)}" width="${Math.max(3,X(q.b||N)-X(q.a))}" height="64" fill="var(--stop)" opacity=".35"/>`).join('')}<path d="${k.L.map(t=>`M${X(t.t).toFixed(1)} 9V55`).join('')}" stroke="var(--pen)" stroke-width="1.4" vector-effect="non-scaling-stroke" fill="none"/></svg><div class="axis"><span>${H(lo)}</span><span>${H((lo+hi)/2)}</span><span>${H(hi)}</span></div>
+    ${k.ph.filter(p=>p.key!=='none').map(p=>{const P=k.L.filter(x=>x.p===p.key),l=P.at(-1),s=(p.stops||[]).find(q=>!q.b),gap=l?(N-l.t)/6e4:0,h=matCount(P);return `<div class="ph"><b>${esc(p.mat)}</b><span>${esc(p.clerk||'Clerk not named')}<br>${s?`<span class="bad">Stopped: ${esc(s.why)}, ${esc(dur(N-s.a))}</span>`:p.ended?'Sheet ended':gap>=20?`<span class="bad">No truck for ${esc(dur(N-l.t))}</span>`:l?`Last: <b>${esc(pid(k.con,l.no))}</b> at ${tm(l.t)}`:'No trips yet'}</span><span>${h.length>1?h.map(x=>esc(x.join(' '))).join('<br>'):P.length}</span></div>`}).join('')}
+    <div class="k"><span class="mute">${on} truck${on===1?'':'s'} running${shop?`, ${shop} in workshop`:''}</span><button data-open="${k.con}">Tally sheets</button></div></div>`}).join('')||'<p style="padding:30px 0">No sheet is open yet. When a clerk opens one, it appears here.</p>';
+  $('feed').innerHTML='<thead><tr><th>Time</th><th>Truck</th><th>Driver</th><th>Material</th></tr></thead><tbody>'+(all.slice(0,14).map(t=>`<tr><td class="p">${tm(t.t)}</td><td><b>${esc(pid(t.con,t.no))}</b></td><td>${esc(t.driver)}</td><td>${esc(t.mat)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">None yet.</td></tr>')+'</tbody>';
+  $('mats').innerHTML=bars(matCount(all));
+  const li=(c,t)=>`<div class="li"><div><b>${esc(c)}</b> ${esc(t)}</div></div>`;
+  $('lStops').innerHTML=K.flatMap(k=>[...k.stops.map(q=>li(k.con,stopText(q))),...k.L.filter(t=>t.ore).map(t=>li(k.con,`${pid(k.con,t.no)} broke down with ore${t.ore===true?'':' at '+t.ore}, not yet weighed`))]).join('')||'<p class="mute">None recorded.</p>';
+}
+const bars=m=>{m=m.slice().sort((a,b)=>b[1]-a[1]);const M=Math.max(1,...m.map(x=>x[1]));return m.map(([k,n])=>`<div class="bar"><span>${esc(k)}</span><span><i style="width:${n/M*100}%"></i></span><b class="num">${n.toLocaleString('en-GB')}</b></div>`).join('')||'<p class="mute">None yet.</p>'};
+const exportOpt=(c,s)=>({site:m=>siteOf(m),id:pid,stop:stopText,clerk:'',sig:[],sign:s});
+function drawSheets(){
+  const c=mine()||conF||'Rabotec',x=dayX(day),K=crews(x).find(k=>k.con===c),s=x?.signs[c]?.now,on=s?.on,ed=sup(c)&&!on;
+  if(document.activeElement!==$('day'))$('day').value=day;$('cons').innerHTML=mine()?'':CONS.map(k=>`<button class="chip" data-con="${k}" aria-pressed="${k===c}">${k}</button>`).join('');
+  $('pdf').disabled=$('xls').disabled=!K;$('sub').textContent=nice(day);$('total').textContent=K?K.L.length:'';
+  if(!K){$('sheetBody').innerHTML=`<p style="padding:30px 0">${!x&&!demo?'Loading…':`${c} has no tally sheet for this day.`}</p>`;return}
+  const openS=K.ph.filter(p=>!p.ended&&p.key!=='none');
+  $('sheetBody').innerHTML=`<div class="sign${on?' on':''}"><div>${on?`<b>Signed off by ${esc(s.name)}</b><br>${new Date(s.at).toLocaleDateString('en-GB',{day:'numeric',month:'long'})} at ${tm(s.at)}, ${s.total} trips. The day is locked.`:`<b>Not signed off yet</b><br>${s?`Reopened by ${esc(s.name)}: ${esc(s.reason)}. `:''}${sup(c)?'Tap any time to correct it. Sign off when the figures are right.':`Only ${c}’s supervisor can correct or sign off this day.`}`}</div>${sup(c)?(on?'<button id="reo">Reopen</button>':`<button id="add">Add a missed trip</button><button class="main" id="sgn">Sign off ${K.L.length} trips</button>`):''}</div>
+  ${sheets(c,K.L,t=>ed?`<button class="${t.fixed?'fx':''}" data-t="${esc(t.p)}|${esc(t.id)}" aria-label="Correct ${esc(pid(c,t.no))} at ${tm(t.t)}">${tm(t.t,false)}</button>`:t.fixed?`<u>${tm(t.t,false)}</u>`:`<span>${tm(t.t,false)}</span>`)}
+  <div class="two" style="margin-top:28px"><div><h2>Corrections</h2>${K.log.map(l=>`<div class="li"><div>${esc(l)}</div></div>`).reverse().join('')||'<p class="mute" style="margin-top:8px">None made.</p>'}</div><div><h2>Stoppages</h2>${K.stops.map(q=>`<div class="li"><div>${esc(stopText(q))}</div></div>`).join('')||'<p class="mute" style="margin-top:8px">None recorded.</p>'}</div></div>`;
+  if($('add'))$('add').onclick=()=>fixDlg(K,null);if($('sgn'))$('sgn').onclick=()=>signDlg(K,openS);
+  if($('reo'))$('reo').onclick=()=>{open(`<h2>Reopen ${esc(nice(day,{day:'numeric',month:'long'}))}?</h2><p style="margin-top:8px">Clerks can send trips again, and you can make corrections. You will need to sign off again.</p><label for="rr">Reason</label><input id="rr">${go('ok','Reopen the day')}`);$('ok').onclick=act('ok',async()=>{const r=$('rr').value.trim();if(r.length<3)throw Error('Give a reason.');await doSign(c,false,{reason:r});close();say('The day is open again')})};
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>fixDlg(K,K.L.find(t=>t.p+'|'+t.id===b.dataset.t)));
+}
+function fixDlg(K,x){
+  const c=K.con,mats=[...new Set([...K.L.map(t=>t.mat),...Object.values(MATS).flat(),...Object.keys(SETS().materials||{})])],T=[...new Set([...K.trucks.map(t=>t.no),...Object.keys(SETS().trucks?.[c]||{})])].sort((a,b)=>a-b),dr=[...new Set(K.trucks.map(t=>t.driver).filter(Boolean))].sort();
+  open(`<h2>${x?`${esc(pid(c,x.no))} at ${tm(x.t)}`:'Add a missed trip'}</h2><label for="ft">Departure time</label><input type="time" id="ft" value="${x?hm(x.t):''}"><label for="fn">Truck</label><select id="fn">${T.map(n=>`<option${n===x?.no?' selected':''}>${esc(n)}</option>`).join('')}</select><label for="fd">Driver</label><input id="fd" list="fl" value="${esc(x?.driver||'')}"><datalist id="fl">${dr.map(d=>`<option value="${esc(d)}">`).join('')}</datalist><label for="fm">Material</label><select id="fm">${mats.map(m=>`<option${m===(x?.mat||K.ph[0].mat)?' selected':''}>${esc(m)}</option>`).join('')}</select><label for="fr">Reason</label><select id="fr"><option value="">Choose a reason</option><option>Missed at the time</option><option>Wrong truck tapped</option><option>Wrong time</option><option>Wrong driver or material</option><option>Recorded twice</option></select>${go('ok',x?'Save correction':'Add trip')}${x?'<button id="del" style="margin-top:10px;width:100%">Remove this trip</button>':''}`);
+  if(!x){const f=()=>$('fd').value=K.trucks.find(t=>t.no===$('fn').value)?.driver||SETS().trucks?.[c]?.[$('fn').value]?.driver||'';f();$('fn').onchange=f}
+  const why=()=>{const r=$('fr').value;if(!r)throw Error('Choose a reason.');return r};
+  $('ok').onclick=act('ok',async()=>{const reason=why(),v=$('ft').value;if(!v)throw Error('Enter the departure time.');const[h,m]=v.split(':'),t=x&&hm(x.t)===v?x.t:+new Date(day+'T00:00').setHours(+h,+m,0,0);if(t>(demo?D0+1080*6e4:Date.now()))throw Error('That time has not happened yet.');
+    const n={no:$('fn').value,driver:$('fd').value.trim(),mat:$('fm').value,t};if(x&&n.no===x.no&&n.driver===x.driver&&n.mat===x.mat&&t===x.t)throw Error('Nothing has changed.');
+    await doFix(c,x?{kind:'edit',sheet:x.p,trip:String(x.id),...n,reason,text:`${pid(c,x.no)}: ${tm(x.t)}, ${x.driver}, ${x.mat} changed to ${pid(c,n.no)}, ${tm(t)}, ${n.driver}, ${n.mat}.`}:{kind:'add',...n,reason,text:`${pid(c,n.no)}: trip at ${tm(t)}, ${n.driver}, ${n.mat} added.`});close();say('Saved. The clerk’s own entry is kept in the record.')});
+  if(x)$('del').onclick=act('del',async()=>{const reason=why();await doFix(c,{kind:'remove',sheet:x.p,trip:String(x.id),reason,text:`${pid(c,x.no)}: trip at ${tm(x.t)}, ${x.driver}, ${x.mat} removed.`});close();say('Trip removed. The clerk’s own entry is kept in the record.')});
+}
+function signDlg(K,openS){const m=matCount(K.L),st=K.stops.filter(s=>!s.b).length;
+  open(`<h2>Sign off ${esc(nice(day,{day:'numeric',month:'long'}))}?</h2>${m.map(x=>`<div class="li"><div>${esc(x[0])}</div><b>${x[1]}</b></div>`).join('')}<div class="li"><div><b>Total trips</b></div><b>${K.L.length}</b></div>${openS.length?`<p class="bad" style="margin-top:10px">${openS.map(p=>esc(`${p.clerk||'A clerk'}’s ${p.mat} sheet is still open`)).join('. ')}. Trips recorded after you sign off will not be accepted.</p>`:''}<p style="margin-top:10px">This locks the day for ${esc(K.con)}. You can reopen it with a reason.</p>${go('ok','Sign off')}`);
+  $('ok').onclick=act('ok',async()=>{await doSign(K.con,true,{total:K.L.length,mats:Object.fromEntries(m)});close();say(`${K.con} signed off`)})}
+async function doFix(c,f){if(demo){DM.fixes[c].push({...f,id:'f'+Date.now(),name:'Example supervisor',at:Date.now()});draw()}else{await RP.fix(c,day,f);stopB?.again?.()}}
+async function doSign(c,on,x){if(demo){DM.signs[c]={now:{on,name:'Example supervisor',at:D0+1065*6e4,...x}};draw()}else{await RP.sign(c,day,on,x);stopB?.again?.()}}
+const doExport=k=>{const c=mine()||conF||'Rabotec',x=dayX(day),K=crews(x).find(k=>k.con===c);if(K)RP.export(k,K,day,exportOpt(c,x.signs[c]?.now))};
+$('pdf').onclick=()=>doExport('pdf');$('xls').onclick=()=>doExport('xls');
+// ---- reports
+const plus=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return ymd(x)};
+async function loadReports(){
+  const a=$('from').value,b=$('to').value,my=++rq;if(!a||!b||a>b)return;let rows=[];
+  if(demo){rows=WEEK.map(([date,v])=>({date,v:Object.fromEntries(cons().map(c=>[c,{mats:v[c],n:Object.values(v[c]).reduce((p,q)=>p+q,0)}]))}));rows.push({date:DDAY,v:Object.fromEntries(crews(exDay(1080)).map(k=>[k.con,{mats:Object.fromEntries(matCount(k.L)),n:k.L.length,on:DM.signs[k.con].now?.on,L:k.L}]))});rows=rows.filter(r=>r.date>=a&&r.date<=b)}
+  else{R=null;drawReports();try{const got=await Promise.all(cons().map(c=>RP.range(c,a,b))),by={};got.forEach(g=>Object.entries(g).forEach(([d,x])=>crews(x).forEach(k=>(by[d]??={})[k.con]={mats:Object.fromEntries(matCount(k.L)),n:k.L.length,on:x.signs[k.con]?.now?.on,L:k.L})));rows=Object.keys(by).sort().map(date=>({date,v:by[date]}))}catch(e){if(my===rq){R={err:1,rows:[]};drawReports()}return}}
+  if(my!==rq)return;R={a,b,rows};drawReports()}
+function drawReports(){
+  if(!$('from').value){const e=demo?DDAY:today;$('to').value=e;$('from').value=plus(e,-6);return loadReports()}
+  const cs=cons(),rows=R?.rows||[],sum=(r,c)=>r.v[c]?.n||0,tot=r=>cs.reduce((a,c)=>a+sum(r,c),0),T=rows.reduce((a,r)=>a+tot(r),0),sh=d=>nice(d,{day:'numeric',month:'short'});
+  $('rHead').textContent=!R?'Loading…':R.err?'Could not load. Check the internet and try again.':T?`${T.toLocaleString('en-GB')} trips from ${sh(R.a)} to ${sh(R.b)}`:'No trips in these dates';
+  $('sub').textContent=mine()||'All contractors';$('total').textContent='';
+  $('key').innerHTML=cs.length>1?cs.map(c=>`<span><i style="background:${COL[c]}"></i>${c}</span>`).join(''):'';
+  const mx=Math.max(1,...rows.map(tot)),st=[10,20,50,100,200,500,1000].find(s=>mx/s<=5)||2000,top=Math.ceil(mx/st)*st,best=Math.max(...rows.map(tot)),many=rows.length>16;
+  $('y').innerHTML=[...Array(top/st+1).keys()].map(i=>`<span style="bottom:${i*st/top*100}%">${(i*st).toLocaleString('en-GB')}</span>`).join('');
+  $('cols').innerHTML=[...Array(top/st).keys()].map(i=>`<i style="bottom:${(i+1)*st/top*100}%"></i>`).join('')+rows.map((r,i)=>`<button class="col" data-c="${i}" aria-label="${esc(sh(r.date))}, ${tot(r)} trips">${tot(r)===best||rows.length<9?`<em>${tot(r)}</em>`:''}${cs.slice().reverse().filter(c=>sum(r,c)).map(c=>`<b style="height:calc(${sum(r,c)/top*100}% - 2px);background:${COL[c]}"></b>`).join('')}</button>`).join('');
+  $('xs').innerHTML=rows.map((r,i)=>`<span>${!many||i%Math.ceil(rows.length/8)===0?sh(r.date):''}</span>`).join('');
+  $('rTab').innerHTML=`<thead><tr><th>Day</th>${cs.map(c=>`<th class="r">${c}</th>`).join('')}${cs.length>1?'<th class="r">Total</th>':''}<th>Signed off</th></tr></thead><tbody>${rows.map(r=>`<tr><td><button data-day="${r.date}" style="min-height:36px;border:0;padding:4px 0;text-decoration:underline;background:none">${esc(nice(r.date,{weekday:'short',day:'numeric',month:'short'}))}</button></td>${cs.map(c=>`<td class="r">${sum(r,c)||''}</td>`).join('')}${cs.length>1?`<td class="r"><b>${tot(r)}</b></td>`:''}<td>${cs.filter(c=>r.v[c]?.on).join(', ')||'<span class="mute">No</span>'}</td></tr>`).join('')}<tr><td><b>Total</b></td>${cs.map(c=>`<td class="r"><b>${rows.reduce((a,r)=>a+sum(r,c),0).toLocaleString('en-GB')}</b></td>`).join('')}${cs.length>1?`<td class="r"><b>${T.toLocaleString('en-GB')}</b></td>`:''}<td></td></tr></tbody>`;
+  const m={};rows.forEach(r=>cs.forEach(c=>Object.entries(r.v[c]?.mats||{}).forEach(([k,n])=>m[k]=(m[k]||0)+n)));$('rMat').innerHTML=bars(Object.entries(m));
+}
+const tip=e=>{const b=e.target.closest?.('.col');if(!b||!R){$('tip').hidden=true;return}const r=R.rows[b.dataset.c],q=b.getBoundingClientRect();$('tip').innerHTML=`<b>${esc(nice(r.date,{weekday:'long',day:'numeric',month:'long'}))}</b>${cons().map(c=>r.v[c]?`<br>${c}: ${r.v[c].n} (${esc(Object.entries(r.v[c].mats).map(x=>x.join(' ')).join(', '))})`:'').join('')}`;$('tip').hidden=false;const w=$('tip').offsetWidth;$('tip').style.left=Math.max(8,Math.min(innerWidth-w-8,q.left+q.width/2-w/2))+'px';$('tip').style.top=Math.max(8,q.top-$('tip').offsetHeight+20)+'px'};
+$('cols').onmouseover=tip;$('cols').onmouseleave=tip;$('cols').addEventListener('focusin',tip);$('cols').addEventListener('focusout',()=>$('tip').hidden=true);
+$('rxls').onclick=()=>{if(!R?.rows.length)return;const D=d=>{const[y,m,k]=d.split('-').map(Number);return{date:Date.UTC(y,m-1,k)/864e5+25569}},f=R.rows.flatMap(r=>cons().flatMap(c=>Object.entries(r.v[c]?.mats||{}).map(([m,n])=>[D(r.date),c,siteOf(m),m,n,r.v[c].on?'Yes':'No']))),L=R.rows.flatMap(r=>cons().flatMap(c=>(r.v[c]?.L||[]).map(x=>{const d=new Date(x.t);return[D(r.date),c,x.mat,pid(c,x.no),x.driver,{time:(d.getHours()*60+d.getMinutes())/1440},x.clerk||'']})));
+  Android.file(`ROM pad trips ${R.a} to ${R.b}.xlsx`,'',RP.b64(RP.xlsx([{name:'Daily totals',w:[12,13,10,12,10,12],rows:[['Date','Contractor','Site','Material','Trips','Signed off'],...f,['Total','','','',{f:`SUM(E2:E${f.length+1})`,v:f.reduce((a,x)=>a+x[4],0)}]]},{name:'Trips',w:[12,13,12,14,24,12,18],rows:[['Date','Contractor','Material','Truck','Driver','Departed','Clerk'],...L]}])))};
+// ---- setup
+function drawSetup(){
+  const M=SETS().materials||{},canM=['admin','geology'].includes(role()),canT=['admin','supervisor'].includes(role());$('matBox').hidden=!canM;$('trBox').hidden=!canT;$('peBox').hidden=role()!=='admin';
+  $('matT').innerHTML=`<thead><tr><th>Material</th><th>Site</th>${CONS.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${Object.entries(M).sort((a,b)=>(a[1].site||'').localeCompare(b[1].site||'')||a[0].localeCompare(b[0],'en',{numeric:true})).map(([m,v])=>`<tr><td><b>${esc(m)}</b></td><td>${esc(v.site)}</td>${CONS.map(c=>`<td><input type="checkbox" data-m="${esc(m)}" data-k="${c}" ${v.open?.[c]?'checked':''} aria-label="${esc(m)} open to ${c}" style="width:24px;height:24px;min-height:0;accent-color:var(--pen)"></td>`).join('')}</tr>`).join('')}</tbody>`;
+  const c=mine()||tcon||'Rabotec',T=SETS().trucks?.[c]||{};$('tcons').innerHTML=mine()?'':CONS.map(k=>`<button class="chip" data-tc="${k}" aria-pressed="${k===c}">${k}</button>`).join('');
+  if(document.activeElement?.dataset?.drv)return;
+  $('trT').innerHTML=`<thead><tr><th>Truck</th><th>Usual driver</th><th></th></tr></thead><tbody>${Object.entries(T).filter(([,t])=>!t.off).sort((a,b)=>a[0]-b[0]).map(([n,t])=>`<tr><td><b>${esc(pid(c,n))}</b></td><td><input data-drv="${esc(n)}" value="${esc(t.driver||'')}" aria-label="Driver of ${esc(n)}" style="width:100%;min-width:150px"></td><td><button data-rm="${esc(n)}">Remove</button></td></tr>`).join('')||'<tr><td colspan="3" class="mute">No trucks yet.</td></tr>'}</tbody>`;
+}
+const bad=e=>say(e.code==='unavailable'?'No internet connection. That was not saved.':'You do not have access to change that.');
+async function putMat(m,v){if(demo)DS.materials[m]=v;else try{await RP.saveMat(m,v)}catch(e){bad(e)}draw()}
+async function putTruck(n,v){const c=mine()||tcon||'Rabotec';if(demo)DS.trucks[c][n]=v;else try{await RP.saveTruck(c,n,v)}catch(e){bad(e)}draw()}
+$('nAdd').onclick=()=>{const m=$('nm').value.trim().toUpperCase();if(!/^[A-Z0-9 -]{2,12}$/.test(m))return say('Enter a material ID, such as AB9.');$('nm').value='';putMat(m,{site:$('ns').value,open:{}})};
+$('tAdd').onclick=()=>{const n=$('tn').value.trim();if(!/^\d{1,6}$/.test(n))return say('Enter the truck number only, such as 124.');const d=$('td').value.trim();$('tn').value=$('td').value='';putTruck(n,{driver:d})};
+$('pe').onclick=()=>demo?say('In the real dashboard, the app admin adds people here.'):RP.people();
+function links(){if(demo)return say('In the real dashboard, the app admin copies the links here.');const u=location.href.split('#')[0]+'#c='+RP.code();open(`<h2>Links</h2><p style="margin-top:8px">Send the dashboard link to managers and supervisors. They still need a user name and password.</p><label for="l1">Dashboard link</label><textarea id="l1" rows="3" readonly>${esc(u)}</textarea><button id="c1" style="margin-top:8px">Copy link</button><label for="l2">Connection code for clerks’ phones</label><textarea id="l2" rows="3" readonly>${esc(RP.code())}</textarea><button id="c2" style="margin-top:8px">Copy code</button>`);for(const i of[1,2])$('c'+i).onclick=()=>{$('l'+i).select();navigator.clipboard?.writeText($('l'+i).value).then(()=>say('Copied'))}}
+$('ln').onclick=links;
+// ---- events
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.p){page=d.p;if(page==='reports')loadReports();draw();scrollTo(0,0)}else if(d.con){conF=d.con;draw()}else if(d.open){conF=d.open;page='sheets';setDay(demo?DDAY:today);scrollTo(0,0)}
+  else if(d.day){page='sheets';setDay(d.day);scrollTo(0,0)}else if(d.tc){tcon=d.tc;draw()}else if(d.rm)putTruck(d.rm,{...SETS().trucks[mine()||tcon||'Rabotec'][d.rm],off:true})
+  else if(d.span){const e=demo?DDAY:today;$('to').value=e;$('from').value=d.span==='m'?e.slice(0,8)+'01':plus(e,-6);loadReports()}});
+document.addEventListener('change',e=>{const d=e.target.dataset;if(d.m){const v=SETS().materials[d.m];putMat(d.m,{...v,open:{...v.open,[d.k]:e.target.checked}})}else if(d.drv)putTruck(d.drv,{driver:e.target.value.trim()})});
+$('day').onchange=()=>{if($('day').value)setDay($('day').value)};$('from').onchange=$('to').onchange=loadReports;
+$('as').innerHTML=Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');$('as').onchange=()=>{as=$('as').value;R=null;if(page==='reports')loadReports();draw()};
+function setDay(d){day=d;stopB?.();stopB=null;B=null;if(!demo&&RP.me()&&d!==today)stopB=RP.watchDay(d,x=>{B=x;fresh()});draw()}
+// other people's entries redraw the page, but not under a press or an open field
+let held=false,late=false;const fresh=()=>{const f=document.activeElement;if(held||f?.dataset?.drv)late=true;else draw()};
+addEventListener('pointerdown',()=>held=true,true);addEventListener('pointerup',()=>{held=false;if(late){late=false;setTimeout(draw,80)}},true);
+window.RPUI={open,close,say,links,setup(){if(page==='setup')fresh()},late(){link='late';fresh()},back(){},
+  attach(x){demo=!!NM&&!RP.connected();stopA?.();stopB?.();stopA=stopB=null;A=B=R=null;link='wait';if(x){today=ymd(Date.now());stopA=RP.watchDay(today,v=>{link='ok';A=v;fresh()});setDay(day&&day!==DDAY?day:today)}else draw()}};
+const c=location.hash.match(/^#c=([\w+/=]+)$/);if(c){if(RP.useCode(c[1]))demo=false;history.replaceState(null,'',location.pathname+location.search)}
+day=demo?DDAY:today;draw();RP.begin();
+setInterval(()=>{if(!demo&&ymd(Date.now())!==today)RPUI.attach(RP.link());else if(page==='live'&&!held&&!$('dlg').open)draw()},30000);
+}
+</script>
+</body>
+</html>
